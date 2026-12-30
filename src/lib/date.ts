@@ -1,0 +1,11 @@
+export const pad = (n: number) => String(n).padStart(2, '0');
+export const iso = (d: Date = new Date()) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+export const parse = (s: string) => { const [y, m, d] = s.split('-').map(Number); return new Date(y, m - 1, d); };
+export const addDays = (s: string, n: number) => { const d = parse(s); d.setDate(d.getDate() + n); return iso(d); };
+export const diffDays = (a: string, b: string) => Math.round((Date.UTC(...ymd(b)) - Date.UTC(...ymd(a))) / 864e5);
+const ymd = (s: string): [number, number, number] => { const [y, m, d] = s.split('-').map(Number); return [y, m - 1, d]; };
+export const monday = (s: string) => { const d = parse(s); return addDays(s, -((d.getDay() + 6) % 7)); };
+export const nice = (s: string, opt: Intl.DateTimeFormatOptions = { weekday: 'short', day: 'numeric', month: 'short' }) => parse(s).toLocaleDateString('en-GB', opt);
+export const relative = (s: string, today = iso()) => { const n = diffDays(s, today); return n === 0 ? 'Today' : n === 1 ? 'Yesterday' : n === -1 ? 'Tomorrow' : nice(s); };
+export const clock = (sec: number) => { const s = Math.max(0, Math.ceil(sec)); return s >= 3600 ? `${Math.floor(s / 3600)}:${pad(Math.floor((s % 3600) / 60))}:${pad(s % 60)}` : `${Math.floor(s / 60)}:${pad(s % 60)}`; };
+export const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 7);

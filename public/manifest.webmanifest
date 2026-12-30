@@ -1,0 +1,2 @@
+{ "id": "./", "name": "ClimbingHub", "short_name": "ClimbingHub", "description": "Offline training plan, timer and log for climbers.", "start_url": "./", "scope": "./", "display": "standalone", "orientation": "portrait", "background_color": "#16262b", "theme_color": "#16262b", "lang": "en", "categories": ["fitness", "sports"],
+  "icons": [ { "src": "icon-192.png", "sizes": "192x192", "type": "image/png" }, { "src": "icon-512.png", "sizes": "512x512", "type": "image/png" }, { "src": "icon-maskable.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" } ] }
