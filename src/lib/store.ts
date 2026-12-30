@@ -16,15 +16,20 @@ let state: Data = structuredClone(DEFAULTS);
 const subs = new Set<() => void>();
 export let saveError: string | null = null;
 export const get = () => state;
-export function set(patch: Partial<Data>) {
+const MARK = 'ch-has-data';
+/** Resolves to true once the change is stored on the phone. */
+export function set(patch: Partial<Data>): Promise<boolean> {
   state = { ...state, ...patch };
   subs.forEach(f => f());
-  putMany(patch as Record<string, unknown>).then(() => { if (saveError) { saveError = null; subs.forEach(f => f()); } })
-    .catch(e => { saveError = String(e?.message ?? e); subs.forEach(f => f()); });
+  return putMany(patch as Record<string, unknown>).then(() => { try { localStorage.setItem(MARK, '1'); } catch { /* only a hint */ } if (saveError) { saveError = null; subs.forEach(f => f()); } return true; })
+    .catch(e => { saveError = String(e?.message ?? e); subs.forEach(f => f()); return false; });
 }
+export const forgetData = () => localStorage.removeItem(MARK);
 export const setSettings = (p: Partial<Settings>) => set({ settings: { ...state.settings, ...p } });
 export async function load() {
   const v = (await getAll()) as Partial<Data>;
+  // Never treat a storage hiccup as a new user: that could overwrite existing data.
+  if (!v.settings && localStorage.getItem(MARK)) throw new Error('Saved data could not be read');
   state = { ...structuredClone(DEFAULTS), ...v, settings: { ...DEFAULTS.settings, ...(v.settings ?? {}) } };
   subs.forEach(f => f());
 }

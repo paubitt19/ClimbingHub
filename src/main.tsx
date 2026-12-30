@@ -4,7 +4,7 @@ import '@fontsource/barlow/latin-400.css';
 import '@fontsource/barlow/latin-600.css';
 import '@fontsource/barlow-condensed/latin-600.css';
 import './style.css';
-import { load, useStore } from './lib/store';
+import { forgetData, load, useStore } from './lib/store';
 import { Icon, Page, Toast, bumpNav, go } from './ui/bits';
 import { PlanPage, Today } from './ui/Today';
 import { Builder, ExerciseForm, ExercisePage, Train, WorkoutPage } from './ui/Library';
@@ -42,4 +42,6 @@ if ('serviceWorker' in navigator && import.meta.env.PROD) addEventListener('load
     document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') void r.update().catch(() => undefined); });
   } catch { /* the app still works online */ }
 });
-load().catch(() => undefined).then(() => render(<App />, document.getElementById('app')!));
+const root = document.getElementById('app')!;
+const Locked = () => <Page title="Your data could not be opened"><p>Your phone did not give the app access to its saved data. This is usually temporary. Close the app completely and open it again, or try now.</p><button class="btn big" onClick={() => location.reload()}>Try again</button><button class="btn danger" onClick={() => { if (confirm('Start empty? Only do this if you have a backup or no data to lose.')) { forgetData(); location.reload(); } }}>Start with empty data</button></Page>;
+load().then(() => render(<App />, root), () => render(<Locked />, root));

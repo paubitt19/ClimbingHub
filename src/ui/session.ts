@@ -38,8 +38,8 @@ export function finish(p: { effort?: number; pain?: number; notes?: string }) {
   if (d.sessions.some(s => s.id === a.id)) { saveActive(null); return; }
   const tests = testsFrom(a, d.settings.bodyweight);
   const plan = d.plan && a.slot && a.cycle === d.plan.cycle && a.week ? { ...d.plan, done: { ...d.plan.done, [key(a.week, a.slot as Slot)]: a.date } } : d.plan;
-  set({ sessions: [...d.sessions, log], tests: [...d.tests, ...tests], plan, planned: d.planned.filter(x => !(x.date === a.date && x.workoutId === a.workout.id)) });
-  saveActive(null);
+  // The open workout stays available until the finished one is really stored.
+  void set({ sessions: [...d.sessions, log], tests: [...d.tests, ...tests], plan, planned: d.planned.filter(x => !(x.date === a.date && x.workoutId === a.workout.id)) }).then(ok => { if (ok && loadActive()?.id === a.id) saveActive(null); });
 }
 export const discard = () => saveActive(null);
 export const todayIso = iso;

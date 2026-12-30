@@ -67,6 +67,10 @@ const only = process.argv[2];
       const { p: q } = await open(); await q.goto(U + '#/settings'); await q.setInputFiles('input[type=file]', f); await q.click('text=Replace with backup'); await q.waitForSelector('text=Backup imported'); assert.equal((await stats(q)).climbs.length, 1);
       fs.writeFileSync(f, '{"x":1}'); await q.setInputFiles('input[type=file]', f); await q.waitForTimeout(100); assert.equal((await stats(q)).climbs.length, 1); fs.unlinkSync(f); p.errs.push(...q.errs); return p;
     },
+    async 'unreadable storage never looks like a new app'() {
+      const { p } = await open(); await p.evaluate(() => new Promise(ok => { const r = indexedDB.open('climbinghub'); r.onsuccess = () => { const t = r.result.transaction('kv', 'readwrite'); t.objectStore('kv').clear(); t.oncomplete = () => { r.result.close(); ok(); }; }; }));
+      await p.reload(); await p.waitForSelector('text=could not be opened'); await p.click('text=Start with empty data'); await p.waitForSelector('.onboard'); return p;
+    },
     async 'offline after the first visit'() {
       const { c, p } = await open(true, false); await p.evaluate(() => navigator.serviceWorker.ready); await p.waitForFunction(async () => (await caches.keys()).length > 0); await p.reload(); await p.waitForFunction(() => !!navigator.serviceWorker.controller);
       await c.setOffline(true); await p.reload(); await p.waitForSelector('.next-card'); assert(await p.evaluate(() => document.fonts.ready.then(() => document.fonts.check('600 20px "Barlow Condensed"'))));
