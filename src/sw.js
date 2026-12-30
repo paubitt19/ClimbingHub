@@ -5,5 +5,5 @@ self.addEventListener('message', e => { if (e.data === 'skip') self.skipWaiting(
 self.addEventListener('fetch', e => {
   const u = new URL(e.request.url);
   if (e.request.method !== 'GET' || u.origin !== location.origin) return;
-  e.respondWith(caches.open(CACHE).then(async c => (e.request.mode === 'navigate' ? await c.match('./') : null) || (await c.match(e.request, { ignoreSearch: true })) || fetch(e.request)));
+  e.respondWith(caches.open(CACHE).then(async c => (e.request.mode === 'navigate' ? await c.match('./', { ignoreVary: true }) : null) || (await c.match(e.request, { ignoreSearch: true, ignoreVary: true })) || fetch(e.request)));
 });
