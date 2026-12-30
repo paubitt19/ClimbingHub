@@ -78,7 +78,7 @@ select { background-image: linear-gradient(45deg, transparent 50%, var(--dust) 5
 .bblock { background: var(--panel); border-radius: 16px; padding: 14px; } .bhead { display: flex; gap: 6px; } .bitem { display: flex; align-items: center; min-height: 58px; border-bottom: 1px solid var(--line); } .bitem .grow { text-align: left; min-height: 48px; } .bitem b { font-weight: 600; } .bitem .icon-btn { width: 44px; } .bblock input { background: var(--wall); }
 
 /* Figure */
-.fig { display: block; width: 100%; height: auto; } .limb { stroke: var(--chalk); stroke-linecap: round; stroke-linejoin: round; fill: none; } .limb.far { stroke: #93a8a8; } .limb.hi { stroke: var(--coral); } .limb.far.hi { stroke: #c9654b; } .head { } svg .head { fill: var(--chalk); min-height: 0; } .ghost { opacity: .2; } .hand { stroke-width: 15; stroke: #dcd8ca; }
+.fig { display: block; width: 100%; height: auto; } .limb { stroke: var(--chalk); stroke-linecap: round; stroke-linejoin: round; fill: none; } .limb.far { stroke: #93a8a8; } .limb.hi { stroke: var(--coral); } .limb.far.hi { stroke: #c9654b; } .fig .head { fill: var(--chalk); min-height: 0; } .fig .ghost { opacity: .2; } .hand { stroke-width: 15; stroke: #dcd8ca; }
 .floor { stroke: var(--line); stroke-width: 3; } .prop { stroke: #7f979a; fill: none; stroke-linecap: round; } .prop-solid { fill: #58737a; stroke: none; } .prop-load { fill: var(--yellow); } .prop-band { stroke: var(--yellow); stroke-width: 2.5; fill: none; } .prop-arrow { stroke: var(--yellow); stroke-width: 3; fill: none; stroke-linecap: round; stroke-linejoin: round; }
 
 /* Climbs */

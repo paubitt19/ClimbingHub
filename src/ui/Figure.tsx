@@ -33,7 +33,7 @@ const JOINT: Record<Joint, keyof Solved> = { handL: 'haL', handR: 'haR', pelvis:
 function PropEl({ p, s }: { p: Prop; s: Solved }) {
   const j = (a: Joint | P): P => (typeof a === 'string' ? s[JOINT[a]] : a);
   switch (p.k) {
-    case 'bar': return p.side ? <circle cx={p.x} cy={p.y} r="4" class="prop-solid" /> : <path d={`M30 ${p.y}H170`} class="prop" stroke-width="5" />;
+    case 'bar': return p.side ? <circle cx={p.x} cy={p.y} r="7" class="prop-solid" /> : <path d={`M30 ${p.y}H170`} class="prop" stroke-width="5" />;
     case 'edge': return <g class="prop-solid"><rect x={p.x} y={p.y} width={p.w ?? 34} height="13" rx="2" /></g>;
     case 'wall': return <path d={`M${p.x} ${p.top ?? 20}V176`} class="prop" stroke-width="4" />;
     case 'lean': return <path d={`M${p.x1} 184L${p.x2} 6`} class="prop" stroke-width="5" />;

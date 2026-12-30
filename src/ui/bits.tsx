@@ -29,7 +29,7 @@ export function Stepper({ value, onChange, step = 1, min = -999, max = 9999, uni
   const v = value ?? 0, [text, setText] = useState<string | null>(null);
   const clamp = (n: number) => Math.min(max, Math.max(min, Math.round(n * 100) / 100));
   return <div class="stepper"><button aria-label={`Less: ${label}`} onClick={() => onChange(clamp(v - step))}><Icon n="minus" /></button>
-    <label><input inputMode="decimal" aria-label={label} value={text ?? (value === undefined ? '' : String(value))} placeholder="–" onFocus={e => { setText(value === undefined ? '' : String(value)); e.currentTarget.select(); }} onInput={e => setText(e.currentTarget.value)}
+    <label><input inputMode="decimal" aria-label={label} value={text ?? (value === undefined ? '' : String(value))} placeholder="–" onFocus={e => { setText(value === undefined ? '' : String(value)); e.currentTarget.select(); }} onInput={e => { const t = e.currentTarget.value, n = parseFloat(t.replace(',', '.')); setText(t); if (!isNaN(n) && n >= min && n <= max) onChange(clamp(n)); }}
       onBlur={() => { if (text !== null && text.trim() !== '') { const n = parseFloat(text.replace(',', '.')); if (!isNaN(n)) onChange(clamp(n)); } setText(null); }} onKeyDown={e => { if (e.key === 'Enter') e.currentTarget.blur(); }} /><span>{unit ?? ''}</span></label>
     <button aria-label={`More: ${label}`} onClick={() => onChange(clamp(v + step))}><Icon n="plus" /></button></div>;
 }
