@@ -10,6 +10,12 @@ export interface Active {
   id: string; date: string; start: number; workout: Workout; slot?: string; week?: number; cycle?: number; ease: number;
   b: number; i: number; phase: 'ready' | 'work' | 'rest' | 'finish'; timer?: Timer; entries: Record<string, Entry>;
   draft: SetLog; why?: string; note?: string; fingers?: 'fine' | 'tender' | 'painful';
+  /** Position of the set logged last, so it can be rated later. */
+  last?: [number, number];
+  /** The last set had no rest screen, so ask for its rating on the next one. */
+  ask?: boolean;
+  /** Go through the warm-up step by step instead of as a checklist. */
+  guided?: boolean;
 }
 export const total = (t: Timer) => t.segs.reduce((s, x) => s + x.dur, 0);
 export const elapsed = (t: Timer, now: number) => Math.max(0, ((t.pausedAt ?? now) - t.t0) / 1000);
@@ -47,7 +53,31 @@ export function nextPosition(a: Active): [number, number] | null {
 export function blankEntry(item: Item, ease = 1): Entry { return { ex: item.ex, mode: item.mode, target: itemTarget(item), pct: item.pct ? item.pct * ease : undefined, rir: item.rir, off: item.off, test: item.test, sets: [] }; }
 export function addSet(a: Active, s: SetLog, extra: Partial<Entry> = {}): Active {
   const it = itemAt(a)!, k = keyOf(a.b, a.i), e = a.entries[k] ?? blankEntry(it, a.ease);
-  return { ...a, entries: { ...a.entries, [k]: { ...e, ...extra, sets: [...e.sets, s] } } };
+  return { ...a, last: [a.b, a.i], entries: { ...a.entries, [k]: { ...e, ...extra, sets: [...e.sets, s] } } };
+}
+/** Warm-up moves that can be ticked off together, starting at the current one. */
+export function checklist(a: Active): [number, number][] {
+  if (a.guided || setsDone(a)) return [];
+  const items = a.workout.blocks[a.b].items, out: [number, number][] = [];
+  for (let i = a.i; i < items.length; i++) { if (items[i].mode === 'climb' || exById(items[i].ex)?.cat !== 'warmup' || items[i].ex === 'fingerramp' || setsDone(a, a.b, i)) break; out.push([a.b, i]); }
+  return out.length > 1 ? out : [];
+}
+export function tickOff(a: Active, list: [number, number][]): Active {
+  let n = a;
+  for (const [b, i] of list) { const it = a.workout.blocks[b].items[i]; n = { ...n, b, i }; for (let s = 0; s < it.sets; s++) n = addSet(n, it.mode === 'reps' ? { reps: it.reps![1] } : { sec: it.work }); }
+  return { ...n, last: undefined };
+}
+/** Rest after a set. Between two exercises it is shorter. */
+export const restAfter = (it: Item, last: boolean) => (last ? (it.rest >= 90 ? 90 : it.rest ? Math.min(it.rest, 60) : 0) : it.rest);
+/** Everything that follows the running timer without a tap: further sets of the same exercise and their rests. */
+export function ahead(a: Active): Seg[] {
+  const it = itemAt(a); if (!it || it.test || (it.mode !== 'time' && it.mode !== 'repeater')) return [];
+  const out: Seg[] = [], more = positions(a.workout.blocks).some(([b, i]) => (b !== a.b || i !== a.i) && !itemDone(a, b, i));
+  let left = it.sets - setsDone(a);
+  const rest = () => { const dur = restAfter(it, left === 0); if (!dur || (left === 0 && !more)) return false; out.push({ k: 'rest', dur }); return true; };
+  if (a.phase === 'work') { left--; if (!rest()) return out; }
+  while (left > 0) { out.push(...segsFor(it, 0)); left--; if (!rest()) break; }
+  return out;
 }
 export function editSet(a: Active, b: number, i: number, n: number, p: Partial<SetLog>): Active {
   const k = keyOf(b, i), e = a.entries[k]; if (!e) return a;

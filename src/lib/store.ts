@@ -1,16 +1,16 @@
 import { useEffect, useState } from 'preact/hooks';
-import type { BodyLog, Climb, Exercise, PlanState, Planned, SessionLog, Settings, TestLog, Workout } from '../types';
+import type { BodyLog, Climb, Exercise, PlanState, Planned, SessionLog, Settings, TestLog, Video, Workout } from '../types';
 import { EXERCISES } from '../data/exercises';
 import { getAll, putMany } from './db';
 
 export interface Data {
   settings: Settings; sessions: SessionLog[]; climbs: Climb[]; tests: TestLog[]; body: BodyLog[];
-  workouts: Workout[]; exercises: Exercise[]; planned: Planned[]; plan: PlanState | null;
+  workouts: Workout[]; exercises: Exercise[]; planned: Planned[]; videos: Video[]; plan: PlanState | null;
 }
 export const DEFAULTS: Data = {
   settings: { bodyweight: null, home: [], gym: ['hangboard', 'bar', 'rings', 'belt', 'weights', 'bench', 'kettlebell', 'ball', 'bands', 'kilter', 'wall', 'rope'],
     sound: 'mix', voice: false, prep: 5, step: 1.25, edge: 20, rpeHints: true, onboarded: false },
-  sessions: [], climbs: [], tests: [], body: [], workouts: [], exercises: [], planned: [], plan: null,
+  sessions: [], climbs: [], tests: [], body: [], workouts: [], exercises: [], planned: [], videos: [], plan: null,
 };
 let state: Data = structuredClone(DEFAULTS);
 const subs = new Set<() => void>();
@@ -61,6 +61,7 @@ export function parseBackup(text: string): Data {
     else throw new Error(`The backup is damaged (${k}).`);
   }
   if (out.sessions.some((s: any) => typeof s.date !== 'string' || !Array.isArray(s.entries))) throw new Error('The backup is damaged (sessions).');
+  if (out.videos.some((v: any) => !/^[\w-]{11}$/.test(v.id) || typeof v.title !== 'string')) throw new Error('The backup is damaged (videos).');
   if (out.workouts.some((w: any) => !Array.isArray(w.blocks))) throw new Error('The backup is damaged (workouts).');
   return out;
 }

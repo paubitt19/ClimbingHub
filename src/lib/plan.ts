@@ -13,6 +13,19 @@ export const PHASES = [
   { from: 5, to: 8, name: 'Strength and power', focus: 'Heavier hangs and pull-ups, hard bouldering and the Kilter Board. Endurance is kept up.' },
   { from: 9, to: 12, name: 'Power endurance', focus: 'Intervals and routes for lead climbing, while short heavy sets keep your strength.' },
 ];
+/** The six-week block reuses weeks of the full plan: tests, two base weeks, two heavy weeks, retest. */
+export const SIX = [1, 2, 3, 5, 6, 12];
+const SIX_PHASES = [
+  { from: 1, to: 3, name: 'Base', focus: 'Find your starting loads and build up finger and pulling strength.' },
+  { from: 4, to: 5, name: 'Heavy weeks', focus: 'Heavier hangs and pull-ups, hard bouldering and the Kilter Board.' },
+  { from: 6, to: 6, name: 'Retest', focus: 'Less training, then the same tests again.' },
+];
+export const planLength = (p: PlanState) => (p.kind === 'six' ? SIX.length : WEEKS);
+/** Which week of the full plan supplies the content. */
+export const contentWeek = (p: PlanState, w = p.week) => (p.kind === 'six' ? SIX[w - 1] ?? 12 : w);
+export const phasesOf = (p: PlanState) => (p.kind === 'six' ? SIX_PHASES : PHASES);
+export const planPhase = (p: PlanState, w = p.week) => phasesOf(p).find(x => w >= x.from && w <= x.to)!;
+export const planName = (p: PlanState) => (p.kind === 'six' ? 'Six-week strength block' : '12-week plan');
 export const phaseOf = (w: number) => PHASES.find(p => w >= p.from && w <= p.to)!;
 export const weekKind = (w: number): 'test' | 'build' | 'easy' => (w === 1 || w === 12 ? 'test' : w === 4 || w === 8 ? 'easy' : 'build');
 export const SLOT_NAME: Record<Slot, string> = { A: 'Fingers and bouldering', B: 'Endurance and upper body', C: 'Grippy and power', F1: 'Front splits and high steps', F2: 'Side splits and hip opening' };
@@ -78,7 +91,7 @@ export function buildSession(slot: Slot, w: number): Workout {
   return { id: `plan-${slot}-${w}`, name: k === 'test' && (slot === 'A' || slot === 'B') ? (slot === 'A' ? 'Test day: fingers and pulling' : 'Test day: pinch, bench and endurance') : SLOT_NAME[slot], tape: slot === 'A' ? 'fingers' : slot === 'B' ? 'endurance' : slot === 'C' ? 'power' : 'flex', place: isGym(slot) ? 'gym' : 'home', summary, blocks: structuredClone(blocks), evidence: isGym(slot) ? 'moderate' : 'strong' };
 }
 
-export const newPlan = (today: string, cycle = 1): PlanState => ({ start: today, cycle, week: 1, weekStart: today, done: {}, skipped: {}, ease: 1 });
+export const newPlan = (today: string, cycle = 1, kind: PlanState['kind'] = 'full'): PlanState => ({ kind, start: today, cycle, week: 1, weekStart: today, done: {}, skipped: {}, ease: 1 });
 export const key = (w: number, s: Slot) => `${w}-${s}`;
 export const isDone = (p: PlanState, s: Slot, w = p.week) => !!p.done[key(w, s)];
 export const isClosed = (p: PlanState, s: Slot, w = p.week) => isDone(p, s, w) || !!p.skipped[key(w, s)];
@@ -86,30 +99,30 @@ export const coreClosed = (p: PlanState) => CORE.every(s => isClosed(p, s));
 const clearWeeks = (p: PlanState, from: number) => { const f = (o: Record<string, any>) => Object.fromEntries(Object.entries(o).filter(([k]) => Number(k.split('-')[0]) < from)); return { done: f(p.done), skipped: f(p.skipped) }; };
 
 export function nextWeek(p: PlanState, today: string): PlanState {
-  if (p.week >= WEEKS) return { ...p, finished: true };
+  if (p.week >= planLength(p)) return { ...p, finished: true };
   return { ...p, week: p.week + 1, weekStart: today, ease: 1 };
 }
 /** Moves the plan along with the calendar. Weeks wait for you: both core sessions first, then seven days. */
 export function roll(p: PlanState, sessions: SessionLog[], today: string): { plan: PlanState; note?: string } {
   if (p.finished) return { plan: p };
   const inWeek = diffDays(p.weekStart, today);
-  const gym = sessions.filter(s => s.date >= p.start && s.date <= today && s.slot && isGym(s.slot as Slot)).map(s => s.date).sort();
+  const gym = sessions.filter(s => s.date >= p.start && s.date <= today && ((s.slot && isGym(s.slot as Slot)) || s.climbing)).map(s => s.date).sort();
   const last = gym.at(-1), gap = last ? diffDays(last, today) : diffDays(p.weekStart, today);
   if (last && gap >= 10 && inWeek >= 7) {
     let week = p.week;
-    if (gap >= 35) week = phaseOf(p.week).from;
+    if (gap >= 35) week = planPhase(p).from;
     else if (gap >= 21) week = Math.max(1, p.week - 1);
-    else if (coreClosed(p)) week = Math.min(WEEKS, p.week + 1);
+    else if (coreClosed(p)) week = Math.min(planLength(p), p.week + 1);
     if (week === 1 && p.week > 1) week = 2;
     const wiped = week <= p.week ? clearWeeks(p, week) : { done: p.done, skipped: p.skipped };
-    if (p.week === WEEKS && coreClosed(p)) return { plan: { ...p, finished: true } };
+    if (p.week === planLength(p) && coreClosed(p)) return { plan: { ...p, finished: true } };
     return { plan: { ...p, ...wiped, week, weekStart: today, ease: gap >= 21 ? 0.85 : 0.92 }, note: gap >= 21 ? `You had ${gap} days without a gym session. The plan steps back to week ${week} and starts lighter.` : `Welcome back after ${gap} days. This week's loads are a little lighter.` };
   }
   if (inWeek >= 7 && coreClosed(p)) return { plan: nextWeek(p, today) };
   if (inWeek >= 14 && CORE.some(s => isClosed(p, s))) return { plan: nextWeek(p, today), note: `Week ${p.week} took two weeks, so the plan moves on.` };
   return { plan: p };
 }
-export const sessionHardFingers = (s: SessionLog) => s.entries.some(e => exById(e.ex)?.hardFingers && (e.minutes || e.sets.some(x => !x.skipped)));
+export const sessionHardFingers = (s: SessionLog) => (!!s.climbing && (s.effort ?? 0) >= 7) || s.entries.some(e => exById(e.ex)?.hardFingers && (e.minutes || e.sets.some(x => !x.skipped)));
 export interface Pick { slot: Slot | null; reason: string; rest?: boolean }
 /** What to do next at the gym or at home. */
 export function nextUp(p: PlanState, sessions: SessionLog[], today: string, place: 'gym' | 'home'): Pick {

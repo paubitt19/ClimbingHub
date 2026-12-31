@@ -13,9 +13,11 @@ import { ClimbsPage } from './ui/Climbs';
 import { Progress, TestsPage } from './ui/Progress';
 import { EvidencePage, InstallPage, More, Onboarding, SettingsPage, exportBackup } from './ui/Settings';
 import { Player } from './ui/Player';
+import { PlansPage } from './ui/Plans';
+import { GrippyPage } from './ui/GrippyImport';
 
 const TABS: [string, string, string][] = [['/', 'Today', 'today'], ['/train', 'Train', 'train'], ['/log', 'Log', 'log'], ['/progress', 'Progress', 'progress'], ['/more', 'More', 'more']];
-const PARENT: Record<string, string> = { workout: '/train', exercise: '/train', build: '/train', 'exercise-new': '/train', session: '/log', climbs: '/log', tests: '/progress', plan: '/', settings: '/more', evidence: '/more', install: '/more' };
+const PARENT: Record<string, string> = { workout: '/train', exercise: '/train', build: '/train', 'exercise-new': '/train', session: '/log', climbs: '/log', tests: '/progress', plan: '/', plans: '/', grippy: '/log', settings: '/more', evidence: '/more', install: '/more' };
 const read = () => location.hash.slice(1) || '/';
 class Guard extends Component<{ children: ComponentChildren }, { e?: Error }> {
   state: { e?: Error } = {};
@@ -24,10 +26,10 @@ class Guard extends Component<{ children: ComponentChildren }, { e?: Error }> {
 }
 function App() {
   const d = useStore(), [path, setPath] = useState(read);
-  useEffect(() => { const f = () => { bumpNav(); setPath(read()); scrollTo(0, 0); }; addEventListener('hashchange', f); return () => removeEventListener('hashchange', f); }, []);
+  useEffect(() => { const f = () => { bumpNav(); setPath(read()); scrollTo(0, 0); }; addEventListener('hashchange', f); if (read() !== path) setPath(read()); return () => removeEventListener('hashchange', f); }, []);
   const [, a, b] = path.split('/');
   if (!d.settings.onboarded && a !== 'install' && a !== 'evidence') return <Onboarding />;
-  const view = a === '' ? <Today /> : a === 'train' ? <Train /> : a === 'log' ? <LogPage /> : a === 'progress' ? <Progress /> : a === 'more' ? <More /> : a === 'workout' ? <WorkoutPage id={b} key={b} /> : a === 'exercise' ? <ExercisePage id={b} key={b} /> : a === 'exercise-new' ? <ExerciseForm id={b} key={b} /> : a === 'build' ? <Builder id={b} key={b} /> : a === 'session' ? <SessionPage id={b} key={b} /> : a === 'climbs' ? <ClimbsPage /> : a === 'tests' ? <TestsPage /> : a === 'plan' ? <PlanPage /> : a === 'settings' ? <SettingsPage /> : a === 'evidence' ? <EvidencePage /> : a === 'install' ? <InstallPage /> : a === 'play' ? <Player /> : <Page title="Not found"><p>This page does not exist.</p><button class="btn" onClick={() => go('/')}>Go to Today</button></Page>;
+  const view = a === '' ? <Today /> : a === 'train' ? <Train /> : a === 'log' ? <LogPage /> : a === 'progress' ? <Progress /> : a === 'more' ? <More /> : a === 'workout' ? <WorkoutPage id={b} key={b} /> : a === 'exercise' ? <ExercisePage id={b} key={b} /> : a === 'exercise-new' ? <ExerciseForm id={b} key={b} /> : a === 'build' ? <Builder id={b} key={b} /> : a === 'session' ? <SessionPage id={b} key={b} /> : a === 'climbs' ? <ClimbsPage /> : a === 'tests' ? <TestsPage /> : a === 'plan' ? <PlanPage /> : a === 'plans' ? <PlansPage /> : a === 'grippy' ? <GrippyPage /> : a === 'settings' ? <SettingsPage /> : a === 'evidence' ? <EvidencePage /> : a === 'install' ? <InstallPage /> : a === 'play' ? <Player /> : <Page title="Not found"><p>This page does not exist.</p><button class="btn" onClick={() => go('/')}>Go to Today</button></Page>;
   const tab = PARENT[a] ?? '/' + a;
   return <><Guard key={path}>{view}</Guard>{a !== 'play' && d.settings.onboarded && <nav class="tabs" aria-label="Main">{TABS.map(([p, t, i]) => <a key={p} href={'#' + p} aria-current={tab === p ? 'page' : undefined}><Icon n={i} /><span>{t}</span></a>)}</nav>}<Toast /><Update /></>;
 }

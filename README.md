@@ -1,6 +1,6 @@
 # ClimbingHub
 
-An offline training app for climbers: a 12-week plan, a workout player with timers, a climbing log, stretching routines and progress charts. It runs in the browser and installs on a phone's Home Screen. There is no account and no server. All data stays on the device.
+An offline training app for climbers: structured plans or casual weekly goals, a workout player with timers, a log for whole sessions and single climbs, stretching routines, a video library and progress charts. It runs in the browser and installs on a phone's Home Screen. There is no account and no server. All data stays on the device.
 
 ## Install on iPhone
 
@@ -9,6 +9,21 @@ An offline training app for climbers: a 12-week plan, a workout player with time
 3. Open the app from the Home Screen once while online. After that it works offline.
 
 Safari and the installed app keep separate data, so install before logging. Export a backup in **More > Settings and backup** every few weeks.
+
+## Timer sound with a locked phone
+
+iOS suspends Web Audio when the phone locks. With **More > Settings > Keep going when the phone locks**, all beeps of an exercise are rendered into one audio track that plays like a song. Whether iOS keeps it running in a Home Screen app depends on the version, so the setting has a test button. It pauses other music and is off by default. Sets are only logged automatically up to the point where the track really played.
+
+## Grippy screenshots
+
+No export of hangboard workouts from Grippy could be found, so the app reads screenshots:
+
+1. `src/lib/ocr.ts` enlarges the pictures and recognises the text on the device with Tesseract. The files (about 7 MB) are served from the app's own site, load on first use and are then cached for offline use. Pictures are never uploaded or stored.
+2. `src/lib/grippy.ts` looks for a name, date, duration, sets, hangs, hang time, weight and completion, next to, above or below their labels. It leaves fields empty instead of guessing.
+3. Several screenshots are sorted into workouts by date and name.
+4. You check and correct everything before it is saved.
+
+The label patterns are general and have not been tuned on real Grippy result screens yet. To add a case, put its recognised text into `tests/features.test.ts`.
 
 ## Develop
 
@@ -32,6 +47,6 @@ A push to `main` runs the tests and publishes the app with GitHub Pages. The Pag
 
 ## Training content
 
-Sources and evidence levels are shown in the app under **More > Research**. Summaries are based on abstracts and published summaries, not a full reading of every paper. The 12-week plan as a whole has not been tested in a study. This is a training log, not medical advice.
+Sources and evidence levels are shown in the app under **More > Research**. Summaries are based on abstracts and published summaries, not a full reading of every paper. The plans as a whole have not been tested in a study. Videos link to YouTube and belong to their makers; thumbnails and playback load from YouTube and need the internet. This is a training log, not medical advice.
 
-Fonts: Barlow and Barlow Condensed, SIL Open Font License 1.1.
+Fonts: Barlow and Barlow Condensed, SIL Open Font License 1.1. Text recognition: Tesseract.js, Apache License 2.0.

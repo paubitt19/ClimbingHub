@@ -84,7 +84,15 @@ export interface SessionLog {
   effort?: number;
   pain?: number;
   notes?: string;
+  /** A climbing session logged as a whole, without single climbs. */
+  climbing?: ClimbingLog;
+  grippy?: GrippyResult;
+  /** YouTube id when the session followed a video. */
+  video?: string;
 }
+export type Limiter = 'fingers' | 'pull' | 'pump' | 'technique' | 'head' | 'skin' | 'tired';
+export interface ClimbingLog { kinds: ClimbKind[]; climbs?: number; metres?: number; boulder?: string; rope?: string; energy?: 1 | 2 | 3; limits?: Limiter[] }
+export interface GrippyResult { sets?: number; hangs?: number; hangSec?: number; kg?: number; done?: number }
 
 export type ClimbKind = 'boulder' | 'kilter' | 'lead' | 'toprope';
 export interface Climb {
@@ -98,7 +106,14 @@ export interface TestLog { id: string; date: string; t: number; key: TestKey; va
 export interface BodyLog { id: string; date: string; kg: number }
 export interface Planned { id: string; date: string; workoutId: string }
 
+/** Weekly targets for people who do not want a fixed plan. */
+export interface Goals { id: 'casual' | 'flex' | 'free'; climb: number; strength: number; stretch: number }
+export type VideoKind = 'hips' | 'front' | 'side' | 'body' | 'pilates' | 'core';
+export interface Video { id: string; title: string; channel: string; kind: VideoKind; minutes?: number; hard?: boolean; climbers?: boolean; note?: string; custom?: boolean }
+
 export interface PlanState {
+  /** Missing means the 12-week plan. */
+  kind?: 'full' | 'six';
   start: string; cycle: number; week: number; weekStart: string;
   done: Record<string, string>; skipped: Record<string, true>;
   /** Multiplier applied after a training break. */
@@ -111,5 +126,9 @@ export interface Settings {
   sound: 'mix' | 'loud' | 'off'; voice: boolean; prep: number; step: number;
   edge: number; rpeHints: boolean;
   painToday?: { date: string; level: number };
+  /** Set when weekly goals replace the plan. */
+  goals?: Goals | null;
+  /** Play timer sounds as one audio track, so they can go on with the phone locked. */
+  lock?: boolean;
   onboarded: boolean; lastBackup?: number; grippyName?: string;
 }

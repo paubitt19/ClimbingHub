@@ -1,7 +1,7 @@
 import type { TestKey, TestLog, Workout } from '../types';
 import { get, set } from '../lib/store';
 import { adaptFingers, loadActive, saveActive, startWorkout, toLog, type Active } from '../lib/player';
-import { buildSession, key, type Slot } from '../lib/plan';
+import { buildSession, contentWeek, key, type Slot } from '../lib/plan';
 import { e1rm, est10, setTotal, usesBody, isHold } from '../lib/loads';
 import { iso, uid } from '../lib/date';
 import { unlock } from '../lib/audio';
@@ -13,7 +13,7 @@ export function begin(w: Workout, slot?: Slot, fingers: 'fine' | 'tender' | 'pai
   const a = startWorkout(adaptFingers(w, fingers), { slot, week: slot ? p?.week : undefined, cycle: slot ? p?.cycle : undefined, ease: slot && p ? p.ease : 1, fingers });
   saveActive(a); go('/play');
 }
-export const slotWorkout = (s: Slot) => buildSession(s, get().plan?.week ?? 1);
+export const slotWorkout = (s: Slot) => { const p = get().plan; return buildSession(s, p ? contentWeek(p) : 1); };
 
 /** Turns test sets into test results. Two-sided holds and the pinch use the logged value as is. */
 export function testsFrom(a: Active, bw: number | null): TestLog[] {

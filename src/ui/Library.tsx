@@ -7,6 +7,7 @@ import { allExercises, exById, exName, get, set, useStore } from '../lib/store';
 import { loadActive } from '../lib/player';
 import { fmtLoad, suggest } from '../lib/loads';
 import type { Slot } from '../lib/plan';
+import { Videos } from './Videos';
 import { iso, relative, uid } from '../lib/date';
 import { Figure, GripFigure, gripName } from './Figure';
 import { Chips, Field, Icon, Page, Row, Seg, Sheet, Sources, Stepper, Strip, TAPE, Text, go, toast } from './bits';
@@ -25,27 +26,26 @@ export function ExerciseInfo({ id }: { id: string }) {
     {!e.custom && <Sources level={e.evidence} refs={e.refs} />}
   </div>;
 }
+type Tab = 'workouts' | 'videos' | 'exercises';
 export function Train() {
-  const d = useStore(), [tab, setTab] = useState<'workouts' | 'exercises'>(() => (sessionStorage.getItem('train-tab') as any) || 'workouts'), [tape, setTape] = useState<Tape | 'all'>('all'), [q, setQ] = useState('');
-  const pick = (t: 'workouts' | 'exercises') => { sessionStorage.setItem('train-tab', t); setTab(t); };
+  const d = useStore(), [tab, setTab] = useState<Tab>(() => (sessionStorage.getItem('train-tab') as any) || 'workouts'), [tape, setTape] = useState<Tape | 'all'>('all'), [q, setQ] = useState('');
+  const pick = (t: Tab) => { sessionStorage.setItem('train-tab', t); setTab(t); };
   const ws = WORKOUTS.filter(w => tape === 'all' || w.tape === tape), mine = d.workouts.filter(w => tape === 'all' || w.tape === tape);
   const ex = allExercises().filter(e => e.name.toLowerCase().includes(q.toLowerCase()) || e.muscles.some(m => m.includes(q.toLowerCase())));
-  return <Page title="Train" action={<button class="icon-btn solid" aria-label={tab === 'workouts' ? 'Create a workout' : 'Create an exercise'} onClick={() => go(tab === 'workouts' ? '/build/new' : '/exercise-new')}><Icon n="plus" /></button>}>
-    <Seg label="Library" value={tab} onChange={pick} options={[['workouts', 'Workouts'], ['exercises', 'Exercises']]} />
-    {tab === 'workouts' ? <>
+  return <Page title="Train" action={tab !== 'videos' && <button class="icon-btn solid" aria-label={tab === 'workouts' ? 'Create a workout' : 'Create an exercise'} onClick={() => go(tab === 'workouts' ? '/build/new' : '/exercise-new')}><Icon n="plus" /></button>}>
+    <Seg label="Library" value={tab} onChange={pick} options={[['workouts', 'Workouts'], ['videos', 'Videos'], ['exercises', 'Exercises']]} />
+    {tab === 'videos' ? <Videos /> : tab === 'workouts' ? <>
       <div class="tapes" role="group" aria-label="Filter by type">{(['all', ...Object.keys(TAPE)] as (Tape | 'all')[]).map(t => <button key={t} aria-pressed={t === tape} class={`strip ${t === 'all' ? 't-all' : `t-${t}`} ${t === tape ? 'on' : tape === 'all' ? '' : 'off'}`} onClick={() => setTape(t)}>{t === 'all' ? 'All' : TAPE[t]}</button>)}</div>
       {mine.length > 0 && <section><h2>Your workouts</h2><div class="list">{mine.map(w => <WorkoutRow key={w.id} w={w} />)}</div></section>}
       <section><h2>Ready-made</h2><div class="list">{ws.map(w => <WorkoutRow key={w.id} w={w} />)}</div></section>
-      <button class="btn ghost" onClick={() => go('/build/new')}>Create your own workout</button>
     </> : <>
       <Text type="search" value={q} onText={setQ} placeholder="Search exercises" aria-label="Search exercises" />
       {(Object.keys(CAT_LABEL) as Cat[]).map(c => { const l = ex.filter(e => e.cat === c); return l.length > 0 && <section key={c}><h2>{CAT_LABEL[c]}</h2><div class="ex-grid">{l.map(e => <button key={e.id} onClick={() => go('/exercise/' + e.id)}><Figure id={e.id} label={e.name} /><span>{e.name}</span></button>)}</div></section>; })}
       {!ex.length && <p class="empty">No exercise matches “{q}”.</p>}
-      <button class="btn ghost" onClick={() => go('/exercise-new')}>Create your own exercise</button>
     </>}
   </Page>;
 }
-const WorkoutRow = ({ w }: { w: Workout }) => <button class={`wk t-${w.tape}`} onClick={() => go('/workout/' + w.id)}><b>{w.name}</b><span>{w.summary || 'Your own workout'}</span><small>{workoutMinutes(w)} min{w.place === 'home' ? ', at home' : w.place === 'any' ? ', gym or home' : ', gym'}</small></button>;
+const WorkoutRow = ({ w }: { w: Workout }) => <button class={`wk t-${w.tape}`} onClick={() => go('/workout/' + w.id)}><b>{w.name}</b><small>{workoutMinutes(w)} min{w.place === 'home' ? ', at home' : w.place === 'any' ? ', gym or home' : ', gym'}</small></button>;
 
 export function StartSheet({ w, slot, onClose }: { w: Workout; slot?: Slot; onClose: () => void }) {
   const [f, setF] = useState<'fine' | 'tender' | 'painful'>('fine'), active = loadActive(), hard = hasHardFingers(w);
@@ -99,7 +99,7 @@ const newItem = (id: string): Item => { const e = exById(id)!; return id === 'gr
 export function Builder({ id }: { id: string }) {
   const old = id === 'new' ? undefined : get().workouts.find(w => w.id === id);
   const [w, setW] = useState<Workout>(() => (old ? structuredClone(old) : { id: uid(), name: '', tape: 'body', place: 'any', summary: '', blocks: [{ title: 'Main', items: [] }], custom: true }));
-  const [pick, setPick] = useState<number | null>(null), [edit, setEdit] = useState<[number, number] | null>(null), [q, setQ] = useState('');
+  const [pick, setPick] = useState<number | null>(null), [sel, setSel] = useState<string[]>([]), [adv, setAdv] = useState(!!old), [edit, setEdit] = useState<[number, number] | null>(null), [q, setQ] = useState('');
   const blocks = (f: (b: Block[]) => void) => { const c = structuredClone(w); f(c.blocks); setW(c); };
   const it = edit && w.blocks[edit[0]]?.items[edit[1]], patch = (p: Partial<Item>) => blocks(b => Object.assign(b[edit![0]].items[edit![1]], p));
   const move = (b: number, i: number, by: number) => blocks(bs => { const l = bs[b].items, j = i + by; if (j < 0 || j >= l.length) return; [l[i], l[j]] = [l[j], l[i]]; });
@@ -107,14 +107,15 @@ export function Builder({ id }: { id: string }) {
   const save = () => { const c = { ...w, name: w.name.trim(), blocks: w.blocks.filter(b => b.items.length) }, l = get().workouts; set({ workouts: l.some(x => x.id === c.id) ? l.map(x => (x.id === c.id ? c : x)) : [...l, c] }); toast('Workout saved'); location.replace('#/workout/' + c.id); };
   return <Page title={old ? 'Edit workout' : 'New workout'} onBack="/train" sub={n ? `About ${workoutMinutes(w)} minutes` : undefined}>
     <label class="field"><span class="label">Name</span><Text value={w.name} onText={name => setW({ ...w, name })} maxLength={60} /></label>
-    <label class="field"><span class="label">Type</span><select value={w.tape} onChange={e => setW({ ...w, tape: e.currentTarget.value as Tape })}>{Object.entries(TAPE).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select></label>
-    <Field label="Where"><Seg label="Where" value={w.place} onChange={place => setW({ ...w, place })} options={[['gym', 'Gym'], ['home', 'Home'], ['any', 'Both']]} /></Field>
-    {w.blocks.map((b, x) => <section key={x} class="bblock"><div class="bhead"><Text value={b.title} aria-label="Section name" onText={t => blocks(bs => { bs[x].title = t; })} />{w.blocks.length > 1 && <button class="icon-btn" aria-label={`Delete section ${b.title}`} onClick={() => blocks(bs => { bs.splice(x, 1); })}><Icon n="trash" /></button>}</div>
+    {!adv && <button class="link" onClick={() => setAdv(true)}>Set type, place and sections</button>}
+    {adv && <><label class="field"><span class="label">Type</span><select value={w.tape} onChange={e => setW({ ...w, tape: e.currentTarget.value as Tape })}>{Object.entries(TAPE).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select></label>
+    <Field label="Where"><Seg label="Where" value={w.place} onChange={place => setW({ ...w, place })} options={[['gym', 'Gym'], ['home', 'Home'], ['any', 'Both']]} /></Field></>}
+    {w.blocks.map((b, x) => <section key={x} class="bblock">{(adv || w.blocks.length > 1) && <div class="bhead"><Text value={b.title} aria-label="Section name" onText={t => blocks(bs => { bs[x].title = t; })} />{w.blocks.length > 1 && <button class="icon-btn" aria-label={`Delete section ${b.title}`} onClick={() => blocks(bs => { bs.splice(x, 1); })}><Icon n="trash" /></button>}</div>}
       <div class="list">{b.items.map((i, y) => <div class="bitem" key={y}><button class="grow" onClick={() => setEdit([x, y])}><b>{exName(i.ex)}</b><small>{itemTarget(i)}{i.rest ? `, ${i.rest}s rest` : ''}</small></button><button class="icon-btn" aria-label={`Move ${exName(i.ex)} up`} disabled={!y} onClick={() => move(x, y, -1)}><Icon n="up" /></button><button class="icon-btn" aria-label={`Move ${exName(i.ex)} down`} disabled={y === b.items.length - 1} onClick={() => move(x, y, 1)}><Icon n="down" /></button></div>)}</div>
-      <button class="btn ghost" onClick={() => setPick(x)}>Add exercise</button></section>)}
-    <button class="link" onClick={() => blocks(b => { b.push({ title: `Section ${b.length + 1}`, items: [] }); })}>Add a section</button>
+      <button class="btn ghost" onClick={() => { setSel([]); setPick(x); }}>Add exercises</button></section>)}
+    {adv && <button class="link" onClick={() => blocks(b => { b.push({ title: `Section ${b.length + 1}`, items: [] }); })}>Add a section</button>}
     <button class="btn big" disabled={!w.name.trim() || !n} onClick={save}>Save workout</button>{(!w.name.trim() || !n) && <p class="dim">Give it a name and add at least one exercise.</p>}
-    {pick !== null && <Sheet title="Add exercise" onClose={() => { setPick(null); setQ(''); }}><Text type="search" value={q} onText={setQ} placeholder="Search exercises" aria-label="Search exercises" />{(Object.keys(CAT_LABEL) as Cat[]).map(c => { const l = allExercises().filter(e => e.cat === c && e.name.toLowerCase().includes(q.toLowerCase())); return l.length > 0 && <div key={c}><h3>{CAT_LABEL[c]}</h3>{l.map(e => <Row key={e.id} left={<span class="thumb"><Figure id={e.id} /></span>} title={e.name} onClick={() => { const i = w.blocks[pick].items.length; blocks(b => { b[pick].items.push(newItem(e.id)); }); setEdit([pick, i]); setPick(null); setQ(''); }} />)}</div>; })}</Sheet>}
+    {pick !== null && <Sheet title="Add exercises" onClose={() => { setPick(null); setQ(''); }}><Text type="search" value={q} onText={setQ} placeholder="Search exercises" aria-label="Search exercises" />{(Object.keys(CAT_LABEL) as Cat[]).map(c => { const l = allExercises().filter(e => e.cat === c && e.name.toLowerCase().includes(q.toLowerCase())); return l.length > 0 && <div key={c}><h3>{CAT_LABEL[c]}</h3>{l.map(e => <Row key={e.id} left={<span class="thumb"><Figure id={e.id} /></span>} title={e.name} right={sel.includes(e.id) ? <Icon n="check" /> : null} onClick={() => setSel(sel.includes(e.id) ? sel.filter(z => z !== e.id) : [...sel, e.id])} />)}</div>; })}<div class="sheet-go"><button class="btn big" disabled={!sel.length} onClick={() => { blocks(b => { b[pick].items.push(...sel.map(newItem)); }); setPick(null); setQ(''); }}>{sel.length ? `Add ${sel.length} ${sel.length === 1 ? 'exercise' : 'exercises'}` : 'Choose exercises'}</button></div></Sheet>}
     {it && <Sheet title={exName(it.ex)} onClose={() => setEdit(null)}><ItemEditor it={it} patch={patch} /><button class="btn big" onClick={() => setEdit(null)}>Done</button><button class="btn danger" onClick={() => { const [x, y] = edit!; setEdit(null); blocks(b => { b[x].items.splice(y, 1); }); }}>Remove from workout</button></Sheet>}
   </Page>;
 }

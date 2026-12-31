@@ -104,6 +104,12 @@ export const REFS: Ref[] = [
   { id: 'larsson', short: 'Larsson 2022', topic: 'Injury and recovery', level: 'limited', design: 'Systematic review',
     title: 'To tape or not to tape: annular ligament (pulley) injuries in rock climbers', where: 'BMC Sports Science, Medicine and Rehabilitation 14', url: 'https://www.ncbi.nlm.nih.gov/pmc/articles/PMC9344739/',
     finding: 'Taping may reduce bowstringing in injured fingers. Evidence that it helps pain, return to climbing or prevents ruptures is of low or very low certainty.', limits: 'Tape does not replace a warm-up or sensible loading.' },
+  { id: 'pilates', short: 'Cruz-Ferreira 2011', topic: 'Stretching', level: 'moderate', design: 'Systematic review of 16 trials',
+    title: 'A Systematic Review of the Effects of Pilates Method of Exercise in Healthy People', where: 'Archives of Physical Medicine and Rehabilitation, 2011', url: 'https://www.archives-pmr.org/article/S0003-9993(11)00412-6/abstract',
+    finding: 'Pilates improved flexibility and dynamic balance. The reviewers rated the evidence for muscular endurance as moderate.', limits: 'The trials scored low for quality, 4.1 on average on the PEDro scale. None of this was tested on climbers.' },
+  { id: 'srpe', short: 'Haddad 2017', topic: 'Injury and recovery', level: 'moderate', design: 'Review of studies in many sports',
+    title: 'Session-RPE Method for Training Load Monitoring: Validity, Ecological Usefulness, and Influencing Factors', where: 'Frontiers in Neuroscience 11, 612', url: 'https://pubmed.ncbi.nlm.nih.gov/29163016/',
+    finding: 'One effort rating for the whole session, multiplied by its minutes, is a valid and reliable measure of training load in several sports.', limits: 'No climbing study was found for this app, so compare the number only with your own past weeks.' },
 ];
 export const refById = (id: string) => REFS.find(r => r.id === id);
 export const EVIDENCE: Record<Evidence, { label: string; text: string }> = {

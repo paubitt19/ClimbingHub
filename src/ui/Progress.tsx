@@ -1,13 +1,14 @@
 import { useState } from 'preact/hooks';
-import type { ClimbKind, MaxKey, TestKey, TestLog } from '../types';
+import type { ClimbKind, Limiter, MaxKey, TestKey, TestLog } from '../types';
 import { set, useStore } from '../lib/store';
 import { currentMax, e1rm, est10, isHold, maxHistory, usesBody } from '../lib/loads';
-import { hardSets, stretchMinutes, weeksBack } from '../lib/stats';
+import { climbMinutes, hardSets, kindsOf, load, stretchMinutes, weeksBack } from '../lib/stats';
 import { addDays, iso, nice, parse, uid } from '../lib/date';
 import { KIND_LABEL, gradesFor } from '../data/grades';
 import { TARGETS } from '../data/exercises';
 import { Columns, DataTable, HBars, LineChart } from './Charts';
 import { Figure } from './Figure';
+import { LIMITS } from './SessionForm';
 import { Field, Page, Row, Seg, Sheet, Stepper, go, toast } from './bits';
 
 const LIFT: Record<MaxKey, [string, string]> = { hang: ['Finger strength', 'Best 10-second hang, body weight included'], pullup: ['Pull-up', 'Estimated one-rep max, body weight included'], pinch: ['Pinch', 'Best 10-second pinch lift, one hand'], bench: ['Bench press', 'Estimated one-rep max'] };
@@ -20,13 +21,18 @@ export function Progress() {
   const pyr = gradesFor(kind).map(g => ({ label: g, v: cl.filter(c => c.grade === g && c.result === 'send').length, b: cl.filter(c => c.grade === g && c.result === 'flash').length })).filter(r => r.v + (r.b ?? 0) > 0).slice(-8).reverse();
   const sets = hardSets(d.sessions, addDays(today, -6), today), st = stretchMinutes(d.sessions, addDays(today, -27), today);
   const cur = currentMax(lift, d.tests, d.sessions, bw);
+  const m4 = d.sessions.filter(s => s.date >= addDays(today, -27) && s.date <= today), climbs4 = m4.filter(s => kindsOf(s).climb), rated = m4.filter(s => s.effort), loads = weeks.map((w, i) => ({ label: wk[i].label, full: wk[i].full, a: d.sessions.filter(s => s.date >= w.from && s.date <= w.to).reduce((n, s) => n + load(s), 0) }));
+  const limits = (Object.keys(LIMITS) as Limiter[]).map(k => ({ label: LIMITS[k], v: d.sessions.filter(s => s.date >= addDays(today, -90) && s.climbing?.limits?.includes(k)).length })).filter(x => x.v).sort((a, b) => b.v - a.v);
   if (!d.sessions.length && !d.climbs.length && !d.tests.length) return <Page title="Progress"><div class="empty"><p>Your charts appear here after your first workout, climb or test.</p><button class="btn" onClick={() => go('/')}>Go to today’s session</button><button class="btn ghost" onClick={() => go('/tests')}>Enter known test results</button></div></Page>;
   return <Page title="Progress" action={<button class="btn small" onClick={() => go('/tests')}>Tests</button>}>
+    <section><h2>Last four weeks</h2><div class="facts">{([[m4.length, 'sessions'], [`${r1(climbs4.reduce((n, s) => n + climbMinutes(s), 0) / 60)} h`, 'climbing'], [rated.length ? r1(rated.reduce((n, s) => n + s.effort!, 0) / rated.length) : '–', 'average effort']] as [string | number, string][]).map(([v, t]) => <div key={t}><b>{v}</b><span>{t}</span></div>)}</div></section>
     <section><h2>Strength</h2><Seg label="Lift" value={lift} onChange={setLift} options={[['hang', 'Fingers'], ['pullup', 'Pull-up'], ['pinch', 'Pinch'], ['bench', 'Bench']]} /><p class="dim">{LIFT[lift][1]}.{usesBody(lift) && bw && cur ? ` That is ${Math.round((cur / bw) * 100)}% of your body weight.` : ''}</p>
       {hist.length ? <><LineChart label={LIFT[lift][0]} unit="kg" data={hist.map(h => ({ date: h.date, t: h.t, v: r1(h.value), note: h.test ? 'test' : 'from training' }))} /><DataTable head={['Date', 'kg', 'Source']} rows={hist.map(h => [nice(h.date), r1(h.value), h.test ? 'Test' : 'Training']).reverse()} /></> : <p class="empty">No {LIFT[lift][0].toLowerCase()} data yet. The test week fills this in.</p>}</section>
     <section><h2>Climbs by grade</h2><Seg label="Type of climbing" value={kind} onChange={setKind} options={[['boulder', 'Boulder'], ['kilter', 'Kilter'], ['lead', 'Lead'], ['toprope', 'Top rope']]} />
       <Seg label="Period" value={range} onChange={setRange} options={[['90', '3 months'], ['365', '1 year'], ['all', 'All time']]} />{pyr.length ? <><div class="chart-read"><span class="key"><i class="k1" />Sent</span><span class="key"><i class="k2" />Flash</span></div><HBars unit="" rows={pyr} /></> : <p class="empty">No sent {KIND_LABEL[kind].toLowerCase()} climbs in this period.</p>}</section>
-    <section><h2>Sessions per week</h2><Columns label="Sessions per week" names={['Gym', 'Stretching']} unit="" rows={wk} /><DataTable head={['Week of', 'Gym', 'Stretching']} rows={wk.map(w => [w.label, w.a, w.b]).reverse()} /></section>
+    <section><h2>Sessions per week</h2><Columns label="Sessions per week" names={['Training', 'Stretching']} unit="" rows={wk} /><DataTable head={['Week of', 'Training', 'Stretching']} rows={wk.map(w => [w.label, w.a, w.b]).reverse()} /></section>
+    {loads.some(l => l.a) && <section><h2>Training load per week</h2><p class="dim">Effort times minutes of every session you rated. Useful to see sudden jumps against your own past weeks. <a href="#/evidence">How reliable is it?</a></p><Columns label="Training load per week" names={['Load']} unit="" rows={loads} /><DataTable head={['Week of', 'Load']} rows={loads.map(l => [l.label, l.a]).reverse()} /></section>}
+    {limits.length > 0 && <section><h2>What held you back</h2><p class="dim">Number of climbing sessions in the last three months.</p><HBars unit="" rows={limits} /></section>}
     <section><h2>Upper-body sets, last 7 days</h2><p class="dim">More weekly sets tend to build more muscle. Climbing adds pulling work that is not counted here.</p>{Object.keys(sets).length ? <HBars unit="" rows={['back', 'chest', 'shoulders', 'rear shoulder', 'biceps', 'triceps', 'fingers', 'pinch', 'core'].filter(m => sets[m]).map(m => ({ label: m[0].toUpperCase() + m.slice(1), v: sets[m] }))} /> : <p class="empty">No strength sets in the last 7 days.</p>}</section>
     <section><h2>Stretching, weekly average</h2><p class="dim">Average over the last four weeks. The marker is 10 minutes.</p><HBars unit=" min" goal={10} max={12} rows={TARGETS.map(t => ({ label: t.label, v: r1(st[t.area] / 4) }))} /></section>
     <BodyWeight />

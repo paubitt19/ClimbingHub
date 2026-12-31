@@ -1,4 +1,4 @@
-import type { SessionLog, StretchArea } from '../types';
+import type { Climb, SessionLog, StretchArea } from '../types';
 import { exById } from './store';
 import { addDays, monday } from './date';
 
@@ -19,4 +19,28 @@ export const weeksBack = (today: string, n: number) => Array.from({ length: n },
 export function streak(sessions: SessionLog[], today: string): number {
   let n = 0, w = monday(today); const ok = (f: string) => sessions.filter(s => s.date >= f && s.date <= addDays(f, 6)).length >= 2;
   if (ok(w)) n++; w = addDays(w, -7); while (ok(w)) { n++; w = addDays(w, -7); } return n;
+}
+
+/** Session load: effort from 1 to 10 times minutes. Sessions without an effort rating cannot be counted. */
+export const load = (s: SessionLog) => (s.effort ?? 0) * s.minutes;
+const STRENGTH = ['fingers', 'pull', 'push', 'shoulders', 'core', 'legs'];
+/** What a session was. One session can be both climbing and strength. */
+export function kindsOf(s: SessionLog): { climb: boolean; strength: boolean; stretch: boolean } {
+  const cats = s.entries.filter(e => e.minutes || e.sets.some(q => !q.skipped)).map(e => ({ id: e.ex, cat: exById(e.ex)?.cat }));
+  return {
+    climb: !!s.climbing || cats.some(c => c.cat === 'climb' && c.id !== 'easyclimb'),
+    strength: s.tape !== 'flex' && (cats.filter(c => STRENGTH.includes(c.cat ?? '')).length >= 2 || cats.some(c => c.id === 'grippy') || (!s.entries.length && !s.climbing && s.tape === 'body')),
+    stretch: s.tape === 'flex',
+  };
+}
+export function climbMinutes(s: SessionLog): number {
+  return s.climbing ? s.minutes : s.entries.reduce((n, e) => n + (exById(e.ex)?.cat === 'climb' ? e.minutes ?? 0 : 0), 0);
+}
+/** Progress towards weekly goals. Climbing counts once a day, also when only single climbs were logged. */
+export function goalCounts(sessions: SessionLog[], climbs: Climb[], from: string, to: string) {
+  const s = sessions.filter(x => x.date >= from && x.date <= to).map(x => ({ x, k: kindsOf(x) }));
+  return {
+    climb: new Set([...s.filter(q => q.k.climb).map(q => q.x.date), ...climbs.filter(c => c.date >= from && c.date <= to).map(c => c.date)]).size,
+    strength: s.filter(q => q.k.strength).length, stretch: s.filter(q => q.k.stretch).length,
+  };
 }

@@ -1,5 +1,5 @@
 import type { ComponentChildren, JSX } from 'preact';
-import { useEffect, useRef, useState } from 'preact/hooks';
+import { useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks';
 import type { Evidence, Tape } from '../types';
 import { EVIDENCE, refById } from '../data/refs';
 
@@ -10,7 +10,7 @@ let navDepth = 0; export const bumpNav = () => { navDepth++; };
 
 const I: Record<string, string> = {
   today: 'M4 11l8-7 8 7v9a1 1 0 0 1-1 1h-5v-6h-4v6H5a1 1 0 0 1-1-1z', train: 'M3 10v4M6 7v10M18 7v10M21 10v4M6 12h12', log: 'M5 5h14v15H5zM5 9h14M9 3v4M15 3v4', progress: 'M4 19V5M4 19h16M8 15l4-5 3 3 4-6', more: 'M12 8a4 4 0 1 0 0 8 4 4 0 0 0 0-8zM12 3v2M12 19v2M3 12h2M19 12h2M5.6 5.6l1.5 1.5M16.9 16.9l1.5 1.5M5.6 18.4l1.5-1.5M16.9 7.1l1.5-1.5',
-  back: 'M15 5l-7 7 7 7', close: 'M6 6l12 12M18 6L6 18', plus: 'M12 5v14M5 12h14', minus: 'M5 12h14', check: 'M5 12.5l4.5 4.5L19 7.5', play: 'M8 5l11 7-11 7z', pause: 'M8 5v14M16 5v14', list: 'M8 6h12M8 12h12M8 18h12M4 6h.01M4 12h.01M4 18h.01', swap: 'M7 4L3 8l4 4M3 8h14M17 12l4 4-4 4M21 16H7', info: 'M12 11v6M12 7.5h.01M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18z', trash: 'M5 7h14M10 7V4h4v3M7 7l1 13h8l1-13', up: 'M6 15l6-6 6 6', down: 'M6 9l6 6 6-6', out: 'M14 4h6v6M20 4l-9 9M18 14v6H4V6h6',
+  back: 'M15 5l-7 7 7 7', close: 'M6 6l12 12M18 6L6 18', plus: 'M12 5v14M5 12h14', minus: 'M5 12h14', check: 'M5 12.5l4.5 4.5L19 7.5', play: 'M8 5l11 7-11 7z', pause: 'M8 5v14M16 5v14', list: 'M8 6h12M8 12h12M8 18h12M4 6h.01M4 12h.01M4 18h.01', swap: 'M7 4L3 8l4 4M3 8h14M17 12l4 4-4 4M21 16H7', info: 'M12 11v6M12 7.5h.01M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18z', trash: 'M5 7h14M10 7V4h4v3M7 7l1 13h8l1-13', up: 'M6 15l6-6 6 6', down: 'M6 9l6 6 6-6', video: 'M4 6h16v12H4zM10 9.5l5 2.5-5 2.5z', image: 'M4 5h16v14H4zM4 16l5-5 4 4 3-3 4 4M15.5 9h.01', out: 'M14 4h6v6M20 4l-9 9M18 14v6H4V6h6',
 };
 export const Icon = ({ n, size = 24 }: { n: keyof typeof I | string; size?: number }) => <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d={I[n]} /></svg>;
 
@@ -33,9 +33,12 @@ export function Stepper({ value, onChange, step = 1, min = -999, max = 9999, uni
       onBlur={() => { if (text !== null && text.trim() !== '') { const n = parseFloat(text.replace(',', '.')); if (!isNaN(n)) onChange(clamp(n)); } setText(null); }} onKeyDown={e => { if (e.key === 'Enter') e.currentTarget.blur(); }} /><span>{unit ?? ''}</span></label>
     <button aria-label={`More: ${label}`} onClick={() => onChange(clamp(v + step))}><Icon n="plus" /></button></div>;
 }
+const EFFORT: [number, string][] = [[2, 'Very easy'], [4, 'Easy'], [6, 'Medium'], [8, 'Hard'], [10, 'Max']];
+/** Five large buttons for a scale of 1 to 10. Nothing is chosen in advance. */
+export const Effort = ({ value, onChange, label = 'How hard was it overall?' }: { value?: number; onChange: (v: number | undefined) => void; label?: string }) => <div class="field"><span class="label">{label}</span><div class="five" role="radiogroup" aria-label={label}>{EFFORT.map(([v, t]) => { const on = value !== undefined && (value === v || value === v - 1); return <button key={v} role="radio" aria-checked={on} class={on ? 'on' : ''} onClick={() => onChange(on ? undefined : v)}><b>{v}</b>{t}</button>; })}</div></div>;
 export function Sheet({ title, onClose, children }: { title: string; onClose: () => void; children: ComponentChildren }) {
   const ref = useRef<HTMLDivElement>(null);
-  useEffect(() => {
+  useLayoutEffect(() => {
     const prev = document.activeElement as HTMLElement | null; ref.current?.focus();
     const k = (e: KeyboardEvent) => { if (e.key === 'Escape') onClose(); };
     addEventListener('keydown', k); document.body.classList.add('locked');

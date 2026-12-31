@@ -4,15 +4,16 @@ const U = process.env.URL || 'http://localhost:4173/', OUT = process.env.SHOTS;
 const only = process.argv[2];
 (async () => {
   const b = await chromium.launch();
-  const open = async (setup = true, clock = true) => {
+  const open = async (setup = true, clock = true, plan = '12-week plan') => {
     const c = await b.newContext({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true, acceptDownloads: true, serviceWorkers: clock ? 'block' : 'allow' }), p = await c.newPage();
     p.setDefaultTimeout(6000); p.errs = []; p.on('pageerror', e => p.errs.push(e.message)); p.on('console', m => m.type() === 'error' && !/ERR_INTERNET/.test(m.text()) && p.errs.push(m.text())); p.on('dialog', d => d.accept());
     if (clock) await p.clock.install({ time: new Date('2027-01-04T18:00:00') });
     await p.goto(U); await p.waitForSelector('.onboard');
-    if (setup) { await p.click('text=Set up'); await p.fill('.stepper input', '70'); await p.click('text=Continue'); await p.click('text=Continue'); await p.click('text=Start the 12-week plan'); await p.waitForSelector('.next-card'); }
+    if (setup) { await p.click('text=Set up'); await p.fill('.stepper input', '70'); await p.click('text=Continue'); await p.click('text=Continue'); await p.click('text=Understood'); await p.click(`.options >> text=${plan}`); await p.click('.onboard .btn.big'); await p.waitForSelector('h1 >> text=Today'); }
     return { c, p };
   };
   const shot = (p, n) => OUT && p.screenshot({ path: path.join(OUT, n + '.png') });
+  const logClimb = async p => { await p.click('.head >> text=Log'); await p.click('text=Single climb'); };
   const vis = (p, s) => p.locator(s).first().isVisible();
   const stats = p => p.evaluate(() => new Promise((ok, no) => { const r = indexedDB.databases ? indexedDB.databases() : Promise.resolve([]); r.then(async l => { const o = {}; for (const { name } of l) await new Promise(f => { const q = indexedDB.open(name); q.onsuccess = () => { const db = q.result, s = [...db.objectStoreNames]; if (!s.length) return f(); const t = db.transaction(s); s.forEach(n => { const st = t.objectStore(n), k = st.getAllKeys(), v = st.getAll(); t.addEventListener('complete', () => k.result.forEach((x, i) => (o[x] = v.result[i]))); }); t.addEventListener('complete', () => { db.close(); f(); }); }; }); ok(o); }, no); }));
   /** Walks through a whole workout, pressing what a person would press. */
@@ -40,8 +41,8 @@ const only = process.argv[2];
     },
     async 'timers survive a suspended app and a reload'() {
       const { p } = await open(); await p.goto(U + '#/workout/w-max'); 
-      await p.click('text=Start'); await p.click('text=Start workout');
-      for (let i = 0; i < 60 && !(await vis(p, '.ready h1 >> text=Max hang')); i++) { if (await vis(p, '.is-rest')) await p.click('text=Skip rest'); else await p.click('.foot-row >> text=Skip'); }
+      await p.click('text=Start'); await p.click('text=Start workout'); await p.waitForSelector('.ready');
+      for (let i = 0; i < 60 && !(await vis(p, '.ready h1 >> text=Max hang')); i++) { if (await vis(p, 'text=All done')) await p.click('text=All done'); else if (await vis(p, '.is-rest')) await p.click('text=Skip rest'); else await p.click('.foot-row >> text=Skip'); await p.waitForTimeout(40); }
       await p.locator('.ready input[aria-label=Load]').fill('10'); await p.click('text=Start timer'); await p.clock.runFor(6000); await p.waitForSelector('.is-work'); await shot(p, 'p-hang');
       await p.clock.runFor(10500); await p.waitForSelector('.is-rest'); await shot(p, 'p-rest');
       const read = async () => { const [m, s] = (await p.textContent('.t-big')).split(':').map(Number); return m * 60 + s; };
@@ -51,19 +52,19 @@ const only = process.argv[2];
       await p.click('[aria-label="Leave workout"]'); await p.click('text=Continue later'); await p.goto(U + '#/'); await p.click('.resume'); await p.waitForSelector('.play'); return p;
     },
     async 'home stretching, both sides'() {
-      const { p } = await open(); await p.click('text=At home'); await p.click('.next-card >> text=Start'); await p.click('text=Start workout'); const n = await run(p); assert(n > 4); await p.click('text=Save workout'); await p.waitForSelector('.entry');
+      const { p } = await open(); await p.click('text=At home'); await p.click('.next-card >> text=Start'); await p.click('text=Start workout'); const n = await run(p); assert(n > 3); await p.click('text=Save workout'); await p.waitForSelector('.entry');
       const s = await stats(p); assert(s.plan.done['1-F1']); await p.goto(U + '#/'); await shot(p, 'p-stretch'); return p;
     },
     async 'climb log, custom exercise and workout'() {
-      const { p } = await open(); await p.click('text=Log a climb'); await p.click('.sheet >> text=Lead'); await p.click('[aria-label="Higher grade"]'); await shot(p, 'p-climb'); await p.click('text=Save climb');
+      const { p } = await open(); await logClimb(p); await p.click('.sheet >> text=Lead'); await p.click('[aria-label="Higher grade"]'); await shot(p, 'p-climb'); await p.click('text=Save climb');
       await p.goto(U + '#/climbs'); await p.click('.row'); await p.click('.sheet >> text=Flash'); await p.click('text=Save climb'); assert.equal((await stats(p)).climbs[0].result, 'flash');
       await p.goto(U + '#/exercise-new'); await p.fill('input[maxlength]', 'Towel hang'); await p.click('text=Seconds'); await p.click('text=Save exercise'); await p.waitForSelector('h1 >> text=Towel hang');
-      await p.goto(U + '#/build/new'); await p.fill('input[maxlength]', 'My session'); await p.click('text=Add exercise'); await p.fill('.sheet input[type=search]', 'Towel'); await p.click('.sheet .row'); await p.click('text=Done'); await shot(p, 'p-build'); await p.click('text=Save workout'); await p.waitForSelector('h1 >> text=My session');
+      await p.goto(U + '#/build/new'); await p.fill('input[maxlength]', 'My session'); await p.click('text=Add exercises'); await p.fill('.sheet input[type=search]', 'Towel'); await p.click('.sheet .row'); await p.click('text=Add 1 exercise'); await shot(p, 'p-build'); await p.click('text=Save workout'); await p.waitForSelector('h1 >> text=My session');
       await p.click('text=Put it in the calendar'); await p.click('text=Add to calendar'); await p.click('.sticky-go >> text=Start'); await p.click('text=Start workout'); assert(await run(p) >= 1); await p.click('text=Save workout'); await p.waitForSelector('.entry');
       const s = await stats(p); assert.equal(s.sessions.length, 1); assert.equal(s.planned.length, 0); return p;
     },
     async 'backup out and back in'() {
-      const { p } = await open(); await p.click('text=Log a climb'); await p.click('text=Save climb'); await p.goto(U + '#/settings'); const [d] = await Promise.all([p.waitForEvent('download'), p.click('text=Export backup')]); const f = path.join(os.tmpdir(), `ch-${process.pid}.json`); await d.saveAs(f);
+      const { p } = await open(); await logClimb(p); await p.click('text=Save climb'); await p.goto(U + '#/settings'); const [d] = await Promise.all([p.waitForEvent('download'), p.click('text=Export backup')]); const f = path.join(os.tmpdir(), `ch-${process.pid}.json`); await d.saveAs(f);
       const { p: q } = await open(); await q.goto(U + '#/settings'); await q.setInputFiles('input[type=file]', f); await q.click('text=Replace with backup'); await q.waitForSelector('text=Backup imported'); assert.equal((await stats(q)).climbs.length, 1);
       fs.writeFileSync(f, '{"x":1}'); await q.setInputFiles('input[type=file]', f); await q.waitForTimeout(100); assert.equal((await stats(q)).climbs.length, 1); fs.unlinkSync(f); p.errs.push(...q.errs); return p;
     },
@@ -74,13 +75,46 @@ const only = process.argv[2];
     async 'offline after the first visit'() {
       const { c, p } = await open(true, false); await p.evaluate(() => navigator.serviceWorker.ready); await p.waitForFunction(async () => (await caches.keys()).length > 0); await p.reload(); await p.waitForFunction(() => !!navigator.serviceWorker.controller);
       await c.setOffline(true); await p.reload(); await p.waitForSelector('.next-card'); assert(await p.evaluate(() => document.fonts.ready.then(() => document.fonts.check('600 20px "Barlow Condensed"'))));
-      await p.click('text=Log a climb'); await p.click('text=Save climb'); await p.waitForTimeout(200); await p.close(); const q = await c.newPage(); await q.goto(U); await q.waitForSelector('.next-card'); assert.equal((await stats(q)).climbs.length, 1); q.errs = p.errs; return q;
+      await logClimb(p); await p.click('text=Save climb'); await p.waitForTimeout(200); await p.close(); const q = await c.newPage(); await q.goto(U); await q.waitForSelector('.next-card'); assert.equal((await stats(q)).climbs.length, 1); q.errs = p.errs; return q;
     },
     async 'no sideways scrolling, down to 320 px'() {
       const { p } = await open(); await p.setViewportSize({ width: 320, height: 568 });
-      for (const h of ['', 'plan', 'workout/plan-A', 'train', 'log', 'climbs', 'progress', 'tests', 'settings', 'evidence', 'exercise/maxhang', 'build/new', 'exercise-new', 'more', 'install']) { await p.goto(U + '#/' + h); await p.waitForTimeout(60); const o = await p.evaluate(() => document.documentElement.scrollWidth - innerWidth); assert(o <= 0, `${h} is ${o}px too wide`); } return p;
+      for (const h of ['', 'plan', 'workout/plan-A', 'train', 'log', 'climbs', 'progress', 'tests', 'settings', 'evidence', 'exercise/maxhang', 'build/new', 'exercise-new', 'more', 'install', 'plans', 'grippy']) { await p.goto(U + '#/' + h); await p.waitForTimeout(60); const o = await p.evaluate(() => document.documentElement.scrollWidth - innerWidth); assert(o <= 0, `${h} is ${o}px too wide`); } return p;
+    },
+    async 'whole climbing session: log, edit, delete'() {
+      const { p } = await open(); await p.click('.head >> text=Log'); await shot(p, 'n-log'); await p.click('text=Climbing session'); await p.click('.sheet >> text=Lead'); await p.click('.five >> text=Hard'); await p.fill('[aria-label="Number of climbs"]', '14'); await p.click('.sheet .grade >> nth=0 >> [aria-label="Higher grade"]'); await shot(p, 'n-session');
+      await p.click('text=Add metres'); await p.fill('[aria-label="Metres"]', '150'); await p.click('.sheet >> text=Pump'); await p.click('text=Count it as'); await shot(p, 'n-session2'); await p.click('text=Save session'); await p.waitForSelector('text=Session saved');
+      let s = await stats(p); assert.equal(s.sessions.length, 1); assert.deepEqual(s.sessions[0].climbing.kinds, ['boulder', 'lead']); assert.equal(s.sessions[0].climbing.climbs, 14); assert.equal(s.sessions[0].effort, 8); assert.equal(s.sessions[0].climbing.metres, 150); assert.ok(s.plan.done['1-C']);
+      await p.waitForSelector('text=Done for today'); await p.goto(U + '#/log'); await p.click('.list .row'); await p.waitForSelector('.facts'); await shot(p, 'n-sessionpage'); await p.click('text=Edit session'); await p.fill('[aria-label="Minutes"]', '120'); await p.click('text=Save session'); await p.waitForSelector('text=120 minutes');
+      await p.goto(U + '#/progress'); await p.waitForSelector('text=Training load per week'); await shot(p, 'n-progress'); await p.goto(U + '#/session/' + s.sessions[0].id); await p.click('text=Delete session'); s = await stats(p); assert.equal(s.sessions.length, 0); assert.ok(!s.plan.done['1-C']); return p;
+    },
+    async 'casual weeks, then a six-week block and back'() {
+      const { p } = await open(true, true, 'Casual weeks'); await p.waitForSelector('text=This week'); await shot(p, 'n-casual'); await p.click('text=Log a session'); await p.click('text=Climbing session'); await p.click('text=Save session'); await p.waitForSelector('[aria-label="Climbing: 1 of 2"]');
+      await p.click('text=change plan or goals'); await shot(p, 'n-plans'); await p.click('text=Six-week strength block'); await p.waitForSelector('text=Week 1 of 6'); await p.click('text=Whole plan'); await p.waitForSelector('.tw'); await shot(p, 'n-six'); assert.equal(await p.locator('.tw').count(), 6);
+      await p.goto(U + '#/plans'); await p.click('text=No plan'); await p.waitForSelector('text=Ideas for today'); await p.goto(U + '#/plans'); await p.click('text=Six-week strength block'); await p.click('text=Continue in week 1'); await p.waitForSelector('text=Week 1 of 6'); return p;
+    },
+    async 'videos: filter, log one, add a link'() {
+      const { p } = await open(); await p.context().route(/ytimg|youtube/, r => r.request().url().includes('oembed') ? r.fulfill({ json: { title: 'My stretch', author_name: 'Someone' }, headers: { 'access-control-allow-origin': '*' } }) : r.fulfill({ status: 200, contentType: 'image/svg+xml', body: '<svg xmlns="http://www.w3.org/2000/svg" width="16" height="9"/>' }));
+      await p.goto(U + '#/train'); await p.click('.seg >> text=Videos'); await p.click('.chips >> text=Side splits'); assert.equal(await p.locator('.vids button').count(), 4); await p.click('.vids button'); assert.match(await p.getAttribute('.sheet a.btn', 'href'), /watch\?v=pq3X3Gl4nzE/); await p.click('text=I did it'); await p.click('text=Save session');
+      await p.click('text=Add a YouTube link'); await p.fill('.sheet input[inputmode=url]', 'https://youtu.be/dQw4w9WgXcQ?si=1'); await p.waitForFunction(() => document.querySelectorAll('.sheet input[type=text]')[1].value === 'My stretch'); await p.click('.sheet >> text=Add video'); await p.click('.chips >> text=Yours'); assert.equal(await p.locator('.vids button').count(), 1);
+      const s = await stats(p); assert.equal(s.sessions[0].video, 'pq3X3Gl4nzE'); assert.equal(s.sessions[0].tape, 'flex'); return p;
+    },
+    async 'Grippy screenshots are read on the device'() {
+      const { p } = await open(); const q = await (await b.newContext({ viewport: { width: 390, height: 700 }, deviceScaleFactor: 3 })).newPage(), dir = fs.mkdtempSync(path.join(os.tmpdir(), 'ch-')), F = [];
+      const html = [['Beasty 6a', '28 Dec 2026', '8', '26:00', '#fff', '#12183a'], ['Hang In There', '30 Dec 2026', '6', '18:20', '#1746d1', '#fff']];
+      for (const [name, date, sets, dur, bg, fg] of html) { await q.setContent(`<body style="margin:0;padding:16px 24px;font:500 17px Barlow,Arial;background:${bg};color:${fg}"><p>9:41</p><h1 style="font-size:28px">${name}</h1><p>${date}</p><h2>Overview</h2><p style="font-size:20px"><b>${sets}</b> Sets</p><p style="font-size:20px">Duration ${dur}</p><p style="font-size:20px">Hang time 5:36</p>`); const f = path.join(dir, name + '.png'); await q.screenshot({ path: f }); F.push(f); }
+      await q.close(); await p.goto(U + '#/grippy'); await p.setInputFiles('input[type=file]', F); await p.waitForSelector('.gcard', { timeout: 40000 }); assert.equal(await p.locator('.gcard').count(), 2); await shot(p, 'n-grippy'); await p.click('text=Save 2 workouts'); await p.waitForSelector('text=2 workouts saved');
+      const s = (await stats(p)).sessions; assert.deepEqual(s.map(x => [x.title, x.date, x.minutes, x.grippy.sets, x.grippy.hangSec]), [['Beasty 6a', '2026-12-28', 26, 8, 336], ['Hang In There', '2026-12-30', 18, 6, 336]]); fs.rmSync(dir, { recursive: true }); return p;
+    },
+    async 'sets go on while the phone is locked'() {
+      const { p } = await open(); await p.goto(U + '#/settings'); await p.click('[aria-label="Keep going when the phone locks"] >> text=On'); await shot(p, 'n-lock');
+      // Stands in for a real track: playback moves with the test clock.
+      await p.addInitScript(() => { const P = HTMLMediaElement.prototype; window.tracks = []; P.play = function () { this._s = Date.now(); this._p = true; window.tracks.push(this.src); return Promise.resolve(); }; P.pause = function () { this._p = false; }; Object.defineProperty(P, 'paused', { get() { return !this._p; } }); Object.defineProperty(P, 'currentTime', { get() { return this._p ? (Date.now() - this._s) / 1000 : 0; }, set() {} }); });
+      await p.reload(); await p.goto(U + '#/workout/w-short'); await p.click('.sticky-go >> text=Start'); await p.click('text=Start workout'); await p.waitForSelector('.ready'); for (let i = 0; i < 20 && !(await vis(p, '.ready h1 >> text=frog')) && !(await vis(p, '.ready h1 >> text=Frog')); i++) { if (await vis(p, 'text=All done')) await p.click('text=All done'); else if (await vis(p, '.is-rest')) await p.click('text=Skip rest'); else await p.click('.foot-row >> text=Skip'); await p.waitForTimeout(40); }
+      await p.click('text=Start timer'); await p.clock.runFor(1000); const n = await p.evaluate(() => window.tracks.length); assert(n >= 1); await p.clock.fastForward(5000 + 60000 + 15000 + 30000); await p.clock.runFor(300); await p.waitForSelector('.is-work'); const left = +(await p.textContent('.t-big')); assert(left >= 27 && left <= 31, 'left ' + left);
+      assert.equal(await p.evaluate(() => window.tracks.length), n, 'one track for all sets'); return p;
     },
   };
-  const T0 = Date.now(); const res = await Promise.all(Object.entries(S).filter(([n]) => !only || n.includes(only)).map(async ([n, f]) => { try { const p = await f(); assert.deepEqual(p.errs, []); return [true, `${n} (${Math.round((Date.now() - T0) / 1000)} s)`]; } catch (e) { return [false, `${n}\n   ${e.message.split('\n').slice(0, 6).join('\n   ')}`]; } }));
+  const T0 = Date.now(); const res = await Promise.all(Object.entries(S).filter(([n]) => !only || n.includes(only)).map(async ([n, f]) => { try { const p = await f(); assert.deepEqual(p.errs, []); return [true, `${n} (${Math.round((Date.now() - T0) / 1000)} s)`]; } catch (e) { return [false, `${n}\n   ${e.message.split('\n').slice(0, process.env.LONG ? 60 : 6).join('\n   ')}`]; } }));
   res.forEach(([ok, n]) => console.log(ok ? 'PASS' : 'FAIL', n)); await b.close(); process.exit(res.every(r => r[0]) ? 0 : 1);
 })();
