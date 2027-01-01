@@ -1,6 +1,6 @@
 {
   "name": "climbinghub",
-  "version": "1.2.0",
+  "version": "1.3.0",
   "private": true,
   "type": "module",
   "description": "Offline-first training app for climbers",

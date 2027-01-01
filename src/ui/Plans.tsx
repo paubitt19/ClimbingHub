@@ -53,8 +53,8 @@ export function GoalsToday() {
       <Row left={<span class={`tab t-${cl.tape}`} />} title={cl.name} sub={`On the wall, ${workoutMinutes(cl)} min`} onClick={() => go('/workout/' + cl.id)} />
       <Row left={<span class={`tab t-${st.tape}`} />} title={st.name} sub={`Strength, ${workoutMinutes(st)} min`} onClick={() => go('/workout/' + st.id)} />
       <Row left={<span class="tab t-flex" />} title={fl.name} sub={`Stretching at home, ${workoutMinutes(fl)} min`} onClick={() => go('/workout/' + fl.id)} />
-      <Row left={<Icon n="video" />} title="Follow a video" sub="Stretching, Pilates and technique" onClick={() => { sessionStorage.setItem('train-tab', 'videos'); go('/train'); }} /></div></section>
-    <button class="link" onClick={() => go('/plans')}>{GOAL_NAME[g.id]}: change plan or goals</button>
+      <Row left={<span class="tab t-easy" />} title="Follow a video" sub="Stretching, Pilates and technique" onClick={() => { sessionStorage.setItem('train-tab', 'videos'); go('/train'); }} /></div></section>
+    <button class="link" onClick={() => go('/plans')}>Change plan or goals</button>
     {log && <LogSheet onClose={() => setLog(false)} />}
   </>;
 }

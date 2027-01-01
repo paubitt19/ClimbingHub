@@ -3,6 +3,7 @@ import type { Equip } from '../types';
 import { EQUIP_LABEL } from '../data/exercises';
 import { REFS, EVIDENCE } from '../data/refs';
 import { exportJson, parseBackup, restore, setSettings, summary, useStore, type Data } from '../lib/store';
+import { getTheme, setTheme, type Theme } from '../lib/theme';
 import { iso, nice } from '../lib/date';
 import { clearCues, lockTest, scheduleCues, unlock } from '../lib/audio';
 import { Chips, Field, Icon, Page, Row, Seg, Sheet, Stepper, go, toast } from './bits';
@@ -18,8 +19,8 @@ export async function exportBackup() {
   catch (e: any) { if (e?.name !== 'AbortError') toast('The backup could not be created'); }
 }
 export function More() {
-  const last = useStore().settings.lastBackup;
-  return <Page title="More"><div class="list"><Row title="Plan" sub="Choose a plan, weekly goals or neither" onClick={() => go('/plans')} /><Row title="Save a backup" sub={last ? `Last saved ${nice(iso(new Date(last)))}` : 'Not saved yet'} onClick={exportBackup} right={<Icon n="out" />} /><Row title="Research" sub="The studies behind the training" onClick={() => go('/evidence')} /><Row title="Settings" sub="Body weight, equipment, timer sound, backup import" onClick={() => go('/settings')} />{!standalone() && <Row title="Install on iPhone" sub="Use it offline and full screen" onClick={() => go('/install')} />}</div>
+  const last = useStore().settings.lastBackup, [theme, setT] = useState<Theme>(getTheme);
+  return <Page title="More"><Field label="Appearance"><Seg label="Appearance" value={theme} onChange={t => { setTheme(t); setT(t); }} options={[['light', 'Light'], ['dark', 'Dark'], ['system', 'As system']]} /></Field><div class="list"><Row title="Plan" sub="Choose a plan, weekly goals or neither" onClick={() => go('/plans')} /><Row title="Save a backup" sub={last ? `Last saved ${nice(iso(new Date(last)))}` : 'Not saved yet'} onClick={exportBackup} right={<Icon n="out" />} /><Row title="Research" sub="The studies behind the training" onClick={() => go('/evidence')} /><Row title="Settings" sub="Body weight, equipment, timer sound, backup import" onClick={() => go('/settings')} />{!standalone() && <Row title="Install on iPhone" sub="Use it offline and full screen" onClick={() => go('/install')} />}</div>
     <p class="dim">ClimbingHub is a training log, not medical advice. If something hurts, stop and have it checked. Version {__VERSION__}.</p></Page>;
 }
 export function SettingsPage() {

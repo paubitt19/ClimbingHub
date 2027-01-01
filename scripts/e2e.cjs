@@ -81,6 +81,20 @@ const only = process.argv[2];
       const { p } = await open(); await p.setViewportSize({ width: 320, height: 568 });
       for (const h of ['', 'plan', 'workout/plan-A', 'train', 'log', 'climbs', 'progress', 'tests', 'settings', 'evidence', 'exercise/maxhang', 'build/new', 'exercise-new', 'more', 'install', 'plans', 'grippy']) { await p.goto(U + '#/' + h); await p.waitForTimeout(60); const o = await p.evaluate(() => document.documentElement.scrollWidth - innerWidth); assert(o <= 0, `${h} is ${o}px too wide`); } return p;
     },
+    async 'light, dark and as system, and the tab bar stays down'() {
+      const c = await b.newContext({ viewport: { width: 393, height: 852 }, screen: { width: 393, height: 852 }, isMobile: true, hasTouch: true, serviceWorkers: 'block', colorScheme: 'light' });
+      await c.addInitScript(() => Object.defineProperty(navigator, 'standalone', { value: true })); const p = await c.newPage(); p.setDefaultTimeout(6000); p.errs = []; p.on('pageerror', e => p.errs.push(e.message));
+      const cdp = await c.newCDPSession(p); await cdp.send('Emulation.setSafeAreaInsetsOverride', { insets: { top: 59, bottom: 34 } });
+      const theme = () => p.evaluate(() => [document.documentElement.dataset.theme, getComputedStyle(document.body).backgroundColor, document.querySelector('meta[name=theme-color]').content]);
+      await p.goto(U); await p.click('text=Set up'); await p.click('text=Skip for now'); await p.click('text=Continue'); await p.click('text=Understood'); await p.click('.options >> text=No plan'); await p.click('.onboard .btn.big'); await p.waitForSelector('h1 >> text=Today');
+      assert.equal(await p.locator('.head .btn').count(), 0);
+      for (const t of ['/', '/train', '/log', '/progress', '/more']) {
+        await p.goto(U + '#' + t); await p.waitForTimeout(80); const m = await p.evaluate(() => { const r = document.querySelector('.tabs').getBoundingClientRect(); return [r.bottom, r.height, document.documentElement.scrollHeight]; });
+        assert.equal(Math.round(m[0]), 852, t); assert.ok(m[1] < 90, 'bar height ' + m[1]); assert.ok(m[2] >= 853, t + ' is taller than the screen'); await shot(p, 't-light' + t.replace('/', '-'));
+      }
+      assert.deepEqual(await theme(), ['light', 'rgb(233, 239, 238)', '#e9efee']); await p.click('.seg >> text=Dark'); assert.equal((await theme())[0], 'dark'); await shot(p, 't-dark-more'); await p.reload(); await p.waitForSelector('[aria-checked=true] >> text=Dark'); assert.equal((await theme())[1], 'rgb(22, 38, 43)');
+      await p.goto(U + '#/'); await p.waitForSelector('h1 >> text=Today'); await shot(p, 't-dark-today'); await p.goto(U + '#/more'); await p.click('.seg >> text=As system'); assert.equal((await theme())[0], 'light'); await p.emulateMedia({ colorScheme: 'dark' }); await p.waitForFunction(() => document.documentElement.dataset.theme === 'dark'); await p.click('.seg >> text=Light'); assert.equal((await theme())[0], 'light'); return p;
+    },
     async '4x4 with round timer, and a drill added on the way'() {
       const { p } = await open(); await p.goto(U + '#/train'); await p.waitForSelector('text=On the wall'); await shot(p, 'd-train'); await p.click('.wk >> text=Boulder 4×4'); await p.waitForSelector('text=4 rounds, 4 min rest'); await p.click('.sticky-go >> text=Start'); await p.click('text=Start workout'); await p.click('text=All done');
       await p.click('[aria-label="All exercises"]'); await p.click('text=Add a drill or climbing method'); await shot(p, 'd-add'); await p.click('.sheet .row >> text=Silent feet'); await p.waitForSelector('text=Added silent feet'); await p.click('.foot-row >> text=Skip');

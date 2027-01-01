@@ -27,7 +27,7 @@ export function Today() {
   const backup = d.sessions.length >= 5 && (!d.settings.lastBackup || Date.now() - d.settings.lastBackup > 21 * 864e5);
   const st = stretchMinutes(d.sessions, addDays(today, -6), today);
   const setP = (v: 'gym' | 'home') => { sessionStorage.setItem('place', v); setPlace(v); };
-  return <Page title="Today" sub={nice(today, { weekday: 'long', day: 'numeric', month: 'long' })} action={<button class="btn small" onClick={() => setClimb(true)}>Log</button>}>
+  return <Page title="Today" sub={nice(today, { weekday: 'long', day: 'numeric', month: 'long' })} action={!goals && <button class="btn small" onClick={() => setClimb(true)}>Log</button>}>
     {saveError && <p class="alert">Your phone could not save the last change ({saveError}). Export a backup in Settings now.</p>}
     {active && <button class={`resume t-${active.workout.tape}`} onClick={() => go('/play')}><Icon n="play" /><span><b>Continue {active.workout.name}</b><small>Started {relative(active.date).toLowerCase()}</small></span></button>}
     {note && <p class="note">{note}</p>}
