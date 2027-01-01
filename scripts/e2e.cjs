@@ -92,7 +92,7 @@ const only = process.argv[2];
         await p.goto(U + '#' + t); await p.waitForTimeout(80); const m = await p.evaluate(() => { const r = document.querySelector('.tabs').getBoundingClientRect(); return [r.bottom, r.height, document.documentElement.scrollHeight]; });
         assert.equal(Math.round(m[0]), 852, t); assert.ok(m[1] < 90, 'bar height ' + m[1]); assert.ok(m[2] >= 853, t + ' is taller than the screen'); await shot(p, 't-light' + t.replace('/', '-'));
       }
-      assert.deepEqual(await theme(), ['light', 'rgb(233, 239, 238)', '#e9efee']); await p.click('.seg >> text=Dark'); assert.equal((await theme())[0], 'dark'); await shot(p, 't-dark-more'); await p.reload(); await p.waitForSelector('[aria-checked=true] >> text=Dark'); assert.equal((await theme())[1], 'rgb(22, 38, 43)');
+      assert.deepEqual(await theme(), ['light', 'rgb(11, 97, 96)', '#0b6160']); await p.click('.seg >> text=Dark'); assert.equal((await theme())[0], 'dark'); await shot(p, 't-dark-more'); await p.reload(); await p.waitForSelector('[aria-checked=true] >> text=Dark'); assert.equal((await theme())[1], 'rgb(14, 49, 53)');
       await p.goto(U + '#/'); await p.waitForSelector('h1 >> text=Today'); await shot(p, 't-dark-today'); await p.goto(U + '#/more'); await p.click('.seg >> text=As system'); assert.equal((await theme())[0], 'light'); await p.emulateMedia({ colorScheme: 'dark' }); await p.waitForFunction(() => document.documentElement.dataset.theme === 'dark'); await p.click('.seg >> text=Light'); assert.equal((await theme())[0], 'light'); return p;
     },
     async '4x4 with round timer, and a drill added on the way'() {

@@ -9,7 +9,8 @@ import { stretchMinutes } from '../lib/stats';
 import { HBars } from './Charts';
 import { Icon, Page, Row, Seg, Sheet, Strip, go, toast } from './bits';
 import { LogSheet } from './SessionForm';
-import { GoalsToday } from './Plans';
+import { GoalsToday, faceOf } from './Plans';
+import { Figure } from './Figure';
 import { exportBackup } from './Settings';
 import { StartSheet, findWorkout } from './Library';
 
@@ -27,7 +28,7 @@ export function Today() {
   const backup = d.sessions.length >= 5 && (!d.settings.lastBackup || Date.now() - d.settings.lastBackup > 21 * 864e5);
   const st = stretchMinutes(d.sessions, addDays(today, -6), today);
   const setP = (v: 'gym' | 'home') => { sessionStorage.setItem('place', v); setPlace(v); };
-  return <Page title="Today" sub={nice(today, { weekday: 'long', day: 'numeric', month: 'long' })} action={!goals && <button class="btn small" onClick={() => setClimb(true)}>Log</button>}>
+  return <Page title="Today" sub={nice(today, { weekday: 'long', day: 'numeric', month: 'long' })} top={<WeekStrip />} action={!goals && <button class="btn small" onClick={() => setClimb(true)}>Log</button>}>
     {saveError && <p class="alert">Your phone could not save the last change ({saveError}). Export a backup in Settings now.</p>}
     {active && <button class={`resume t-${active.workout.tape}`} onClick={() => go('/play')}><Icon n="play" /><span><b>Continue {active.workout.name}</b><small>Started {relative(active.date).toLowerCase()}</small></span></button>}
     {note && <p class="note">{note}</p>}
@@ -35,7 +36,7 @@ export function Today() {
       const n = nextUp(p, d.sessions, today, place), w = n.slot && buildSession(n.slot, contentWeek(p));
       return <>
         <Seg label="Where are you today?" value={place} onChange={setP} options={[['gym', 'At the gym'], ['home', 'At home']]} />
-        {w && !(n.rest) ? <article class={`next-card t-${w.tape}`}><Strip tape={w.tape} /><h2>{w.name}</h2><p>{n.reason}</p><div class="two"><button class="btn big" onClick={() => setStart(n.slot)}>Start</button><button class="btn ghost" onClick={() => go('/workout/plan-' + n.slot)}>Details</button></div><p class="dim">{workoutMinutes(w)} minutes: {[...new Set(w.blocks.filter(b => !['Warm-up', 'Loosen up', 'Stretch'].includes(b.title)).flatMap(b => b.items.map(i => exName(i.ex))))].map((t, i) => (i ? t.toLowerCase().replace('kilter board', 'Kilter Board').replace('grippy', 'Grippy') : t)).join(', ')}</p>{place === 'home' && <button class="link" onClick={() => { sessionStorage.setItem('train-tab', 'videos'); go('/train'); }}>Follow a video instead</button>}</article>
+        {w && !(n.rest) ? <article class={`next-card t-${w.tape}`}><div class="nc-top"><div class="grow"><Strip tape={w.tape} /><h2>{w.name}</h2></div><Figure id={faceOf(w)} /></div><p>{n.reason}</p><div class="two"><button class="btn big" onClick={() => setStart(n.slot)}>Start</button><button class="btn ghost" onClick={() => go('/workout/plan-' + n.slot)}>Details</button></div><p class="dim">{workoutMinutes(w)} minutes: {[...new Set(w.blocks.filter(b => !['Warm-up', 'Loosen up', 'Stretch'].includes(b.title)).flatMap(b => b.items.map(i => exName(i.ex))))].map((t, i) => (i ? t.toLowerCase().replace('kilter board', 'Kilter Board').replace('grippy', 'Grippy') : t)).join(', ')}</p>{place === 'home' && <button class="link" onClick={() => { sessionStorage.setItem('train-tab', 'videos'); go('/train'); }}>Follow a video instead</button>}</article>
           : <article class="next-card rest"><h2>{done.length ? 'Done for today' : n.slot ? 'Rest your fingers today' : 'Nothing due'}</h2><p>{n.reason}</p>{place === 'gym' && n.slot && <p>Next: {SLOT_NAME[n.slot]}{done.length ? '.' : `, best from ${relative(addDays(today, 1)).toLowerCase()}.`}</p>}
             <div class="two">{place === 'gym' ? <button class="btn" onClick={() => setP('home')}>Stretch at home</button> : <button class="btn" onClick={() => go('/workout/w-short')}>Ten-minute hips</button>}{n.slot && <button class="btn ghost" onClick={() => go('/workout/plan-' + n.slot)}>See it anyway</button>}</div></article>}
         <WeekLine /></>;
@@ -45,6 +46,11 @@ export function Today() {
     {backup && <Row title="Save a backup" sub="Your data exists only on this phone." onClick={exportBackup} right={<Icon n="out" />} />}
     {start && <StartSheet w={buildSession(start, contentWeek(p!))} slot={start} onClose={() => setStart(null)} />}{climb && <LogSheet onClose={() => setClimb(false)} />}
   </Page>;
+}
+/** The last days at a glance. Each dot is a session in the colour of its type. */
+function WeekStrip() {
+  const d = useStore(), today = iso(), m = monday(today);
+  return <button class="week" aria-label="This week in your log" onClick={() => go('/log')}>{['Mo', 'Tu', 'We', 'Th', 'Fr', 'Sa', 'Su'].map((t, i) => { const x = addDays(m, i), s = d.sessions.filter(q => q.date === x), c = !s.length && d.climbs.some(q => q.date === x); return <span key={t} class={x === today ? 'now' : x > today ? 'later' : ''}><small>{t}</small><b>{+x.slice(8)}</b><i>{s.slice(0, 3).map((q, n) => <u key={n} class={`t-${q.tape}`} />)}{c && <u class="t-easy" />}</i></span>; })}</button>;
 }
 function NoPlan() { return <article class="next-card rest"><h2>How do you want to train?</h2><p>Pick a structured plan, a few weekly goals, or no plan at all.</p><button class="btn big" onClick={() => go('/plans')}>Choose a plan</button></article>; }
 function Finished() { const d = useStore(), p = d.plan!; return <article class="next-card t-flex"><h2>{p.kind === 'six' ? 'Six' : 'Twelve'} weeks done</h2><p>Compare your first and last tests in Progress. Take an easy week, then start again from your new numbers.</p><div class="two"><button class="btn" onClick={() => go('/plans')}>Choose what is next</button><button class="btn ghost" onClick={() => go('/progress')}>See progress</button></div></article>; }

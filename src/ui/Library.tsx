@@ -10,7 +10,7 @@ import type { Slot } from '../lib/plan';
 import { VideoLink, Videos } from './Videos';
 import { iso, relative, uid } from '../lib/date';
 import { Figure, GripFigure, gripName } from './Figure';
-import { Chips, Field, Icon, Page, Row, Seg, Sheet, Sources, Stepper, Strip, TAPE, Text, go, toast } from './bits';
+import { Chips, Field, Icon, Page, Row, Seg, Sheet, Sources, Stepper, Strip, TAPE, Text, Tile, go, toast } from './bits';
 import { begin, slotWorkout } from './session';
 
 export const findWorkout = (id: string): Workout | undefined => { const m = /^plan-(A|B|C|F1|F2)$/.exec(id); return m ? slotWorkout(m[1] as Slot) : id.startsWith('m-') ? methodWorkout(id.slice(2)) : WORKOUTS.find(w => w.id === id) ?? get().workouts.find(w => w.id === id); };
@@ -48,7 +48,7 @@ export function Train() {
     </>}
   </Page>;
 }
-const WorkoutRow = ({ w }: { w: Workout }) => <button class={`wk t-${w.tape}`} onClick={() => go('/workout/' + w.id)}><b>{w.name}</b><small>{workoutMinutes(w)} min{w.place === 'home' ? ', at home' : w.place === 'any' ? ', gym or home' : ', gym'}</small></button>;
+const WorkoutRow = ({ w }: { w: Workout }) => <button class={`wk t-${w.tape}`} onClick={() => go('/workout/' + w.id)}><Tile t={w.tape} /><span class="grow"><b>{w.name}</b><small>{workoutMinutes(w)} min{w.place === 'home' ? ', at home' : w.place === 'any' ? ', gym or home' : ', gym'}</small></span><Icon n="chev" size={18} /></button>;
 
 export function StartSheet({ w, slot, onClose }: { w: Workout; slot?: Slot; onClose: () => void }) {
   const [f, setF] = useState<'fine' | 'tender' | 'painful'>('fine'), active = loadActive(), hard = hasHardFingers(w);

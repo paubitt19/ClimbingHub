@@ -19,7 +19,7 @@ export function Videos() {
   const opts: [F, string][] = [['all', 'All'], ['climbers', 'For climbers'], ...(Object.entries(VIDEO_KIND) as [VideoKind, string][]), ['hard', 'Intense'], ...(d.videos.length ? [['mine', 'Yours'] as [F, string]] : [])];
   const pick = (x: F) => { sessionStorage.setItem('vid', x); setF(x); };
   return <>
-    <div class="chips" role="group" aria-label="Filter videos">{opts.map(([v, t]) => <button key={v} aria-pressed={v === f} class={v === f ? 'on' : ''} onClick={() => pick(v)}>{t}</button>)}</div>
+    <div class="chips scroll" role="group" aria-label="Filter videos">{opts.map(([v, t]) => <button key={v} aria-pressed={v === f} class={v === f ? 'on' : ''} onClick={() => pick(v)}>{t}</button>)}</div>
     {!online && <p class="note">You are offline. Videos need the internet. The stretching workouts under Workouts do not.</p>}
     <div class="vids">{list.map(v => <button key={v.id} onClick={() => setOpen(v)}><Thumb v={v} /><span><b>{v.title}</b><small>{v.channel}{v.hard ? ', intense' : ''}</small></span></button>)}</div>
     {!list.length && <p class="empty">No videos here.</p>}

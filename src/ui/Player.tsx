@@ -135,7 +135,7 @@ export function Player() {
 
     {a.phase === 'work' && p && <section class="timer">
       <p class="t-label">{it.mode === 'climb' && !(it.every && (p.seg.k === 'prep' || a.timer!.pausedAt)) ? (it.every ? `Problem ${p.seg.n} of ${it.reps![1]}` : rounds ? `Round ${done + 1} of ${it.sets}` : ex?.name) : a.timer!.pausedAt ? 'Paused' : p.seg.k === 'work' && ex?.cat !== 'stretch' && ex?.cat !== 'core' && it.mode === 'repeater' ? 'Hang' : p.seg.k === 'work' && isWall(it.ex) ? 'Climb' : LABEL[p.seg.k]}</p>
-      <div class="t-big" role="timer" aria-live="off">{rounds ? clock(elapsed(a.timer!, now)) : (it.mode === 'climb' && !it.every) || p.left > 99 ? clock(p.left) : Math.ceil(p.left)}</div>
+      <Big s={rounds ? clock(elapsed(a.timer!, now)) : (it.mode === 'climb' && !it.every) || p.left > 99 ? clock(p.left) : String(Math.ceil(p.left))} />
       <p class="t-sub">{it.every ? (p.seg.k === 'prep' ? 'Go to your first problem.' : p.seg.n === it.reps![1] ? 'Last problem of this round.' : 'Climb, then rest until the signal.') : rounds ? ex?.name : it.mode === 'climb' ? (p.done ? 'Time is up. Finish your last try.' : it.note ?? ex?.steps[1]) : it.mode === 'repeater' ? `Hang ${Math.min(p.seg.n ?? 1, it.reps![1])}${it.test ? '' : ` of ${it.reps![1]}`}` : `${ex?.name}${p.seg.side ? `, ${p.seg.side === 1 ? 'first' : 'second'} side` : p.seg.k === 'switch' ? ', second side next' : ''}`}</p>
       {it.mode !== 'climb' && loaded && <p class="t-load">{fmtLoad(a.draft.w, ex!.load)}</p>}
       <div class="t-track"><i style={{ width: `${Math.min(100, (elapsed(a.timer!, now) / total(a.timer!)) * 100)}%` }} /></div>
@@ -145,7 +145,7 @@ export function Player() {
 
     {a.phase === 'rest' && p && <section class="timer">
       <p class="t-label">{a.timer!.pausedAt ? 'Paused' : 'Rest'}</p>
-      <div class="t-big" role="timer">{clock(p.left)}</div>
+      <Big s={clock(p.left)} />
       <div class="two slim"><button class="btn ghost" onClick={() => addRest(-15)}>−15 s</button><button class="btn ghost" onClick={toggle}>{a.timer!.pausedAt ? 'Resume' : 'Pause'}</button><button class="btn ghost" onClick={() => addRest(30)}>+30 s</button></div>
       {entryOf(a) && <LastSet a={a} at={[a.b, a.i]} step={st.step} onEdit={q => up(editSet(a, a.b, a.i, done - 1, q))} />}
       <div class="play-foot"><p class="next">Next: <b>{nextIt && exName(nextIt.ex)}</b>{nextIt === it ? `, ${it.mode === 'climb' ? 'round' : 'set'} ${done + 1}${it.test ? '' : ` of ${it.sets}`}` : nextIt ? `, ${itemTarget(nextIt)}` : ''}</p><button class="btn big" onClick={() => { unlock(); clearCues(); up(ready(a, ...nx!)); }}>Skip rest</button></div>
@@ -167,6 +167,8 @@ export function Player() {
     {lockState === 'off' && !lockMode() && a.phase !== 'ready' && <p class="lock-note">Keep the screen on while the timer runs.</p>}
   </main>;
 }
+/** The countdown, as large as its number of digits allows. */
+const Big = ({ s }: { s: string }) => <div class="t-big" role="timer" aria-live="off" style={{ '--n': String(Math.max(2, s.length)) }}>{s}</div>;
 const CLEAR: Partial<Item> = { every: undefined, reps: undefined, work: undefined, off: undefined, minutes: undefined, pct: undefined, rir: undefined, note: undefined, test: undefined, sides: undefined };
 function LastSet({ a, at, short, step, onEdit }: { a: Active; at: [number, number]; short?: boolean; step: number; onEdit: (p: Partial<SetLog>) => void }) {
   const it = a.workout.blocks[at[0]]?.items[at[1]], s = entryOf(a, ...at)?.sets.at(-1), ex = it && exById(it.ex); const [open, setOpen] = useState(false);

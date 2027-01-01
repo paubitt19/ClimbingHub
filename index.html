@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>ClimbingHub</title>
 <meta name="description" content="Offline training plan, timer and log for climbers.">
-<meta name="theme-color" content="#16262b">
+<meta name="theme-color" content="#0e3135">
 <meta name="color-scheme" content="dark light">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
@@ -15,14 +15,14 @@
 <link rel="manifest" href="./manifest.webmanifest">
 <link rel="icon" href="./icon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="./icon-180.png">
-<style>html{background:#16262b}html[data-theme=light]{background:#e9efee}</style>
+<style>body{background:#0e3135}[data-theme=light] body{background:#0b6160}</style>
 <script>
 /* Runs before the first paint, so the app never flashes in the wrong colours. */
 (window.applyTheme = function () {
   var t = null, r = document.documentElement; try { t = localStorage.getItem('theme'); } catch (e) {}
   var light = t === 'light' || (t !== 'dark' && matchMedia('(prefers-color-scheme: light)').matches);
   r.dataset.theme = light ? 'light' : 'dark';
-  document.querySelector('meta[name=theme-color]').content = light ? '#e9efee' : '#16262b';
+  document.querySelector('meta[name=theme-color]').content = light ? '#0b6160' : '#0e3135';
 })();
 /* Installed on iPhone, iOS makes short pages too low by the height of the status bar, and the tab bar floats.
    Pages taller than the screen are measured correctly, so every page gets one pixel more than the screen. */

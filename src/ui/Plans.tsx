@@ -1,11 +1,12 @@
 import { useState } from 'preact/hooks';
-import type { Goals, PlanState } from '../types';
+import type { Goals, PlanState, Workout } from '../types';
 import { GOAL_NAME, GOAL_PRESET } from '../data/videos';
 import { newPlan, planLength, planName } from '../lib/plan';
 import { get, set, setSettings, useStore } from '../lib/store';
 import { goalCounts } from '../lib/stats';
 import { addDays, iso, monday } from '../lib/date';
-import { Field, Icon, Page, Row, Sheet, Stepper, go, toast } from './bits';
+import { Field, Icon, Page, Row, Sheet, Stepper, Tile, go, toast } from './bits';
+import { Figure } from './Figure';
 import { LogSheet } from './SessionForm';
 import { workoutMinutes } from '../data/workouts';
 import { findWorkout } from './Library';
@@ -37,6 +38,9 @@ export function PlansPage() {
       <button class={`btn ${g && (p!.kind ?? 'full') === ask ? 'ghost' : 'big'}`} onClick={() => { choosePlan(ask); go('/'); }}>Start at week 1</button><button class="btn ghost" onClick={() => setAsk(null)}>Cancel</button></Sheet>}
   </Page>;
 }
+/** The exercise that stands for a workout in pictures: the first one after the warm-up. */
+export const faceOf = (w: Workout) => (w.blocks.find(b => b.title !== 'Warm-up' && b.title !== 'Loosen up') ?? w.blocks[0]).items[0].ex;
+const Feature = ({ w, kind }: { w: Workout; kind: string }) => <button class={`feat t-${w.tape}`} onClick={() => go('/workout/' + w.id)}><span class="grow"><small>{kind}, {workoutMinutes(w)} min</small><b>{w.name}</b><em>{w.summary}</em></span><Figure id={faceOf(w)} /></button>;
 /** Today without a fixed plan: weekly goals and one suggestion for each. */
 export function GoalsToday() {
   const d = useStore(), g = d.settings.goals!, today = iso(), from = monday(today), c = goalCounts(d.sessions, d.climbs, from, addDays(from, 6)), [log, setLog] = useState(false);
@@ -48,12 +52,12 @@ export function GoalsToday() {
       <div class="goals">{rows.map(([k, t, tape]) => <div key={k} class={`t-${tape}`} role="img" aria-label={`${t}: ${c[k]} of ${g[k]}`}><b>{t}</b><span>{Array.from({ length: Math.max(g[k], Math.min(7, c[k])) }, (_, i) => <i key={i} class={i < c[k] ? 'on' : ''}>{i < c[k] && <Icon n="check" size={16} />}</i>)}</span></div>)}</div>
       <p class="dim">{left ? 'Any order, any day. A new week starts on Monday.' : 'All goals reached. Anything more is a bonus.'}</p></article> : null}
     <button class="btn big" onClick={() => setLog(true)}>Log a session</button>
-    <section><h2>Ideas for today</h2><div class="list">
-      {again && again.workoutId !== st.id && again.workoutId !== fl.id && again.workoutId !== cl.id && <Row left={<span class={`tab t-${again.tape}`} />} title={again.title} sub="Repeat your last workout" onClick={() => go('/workout/' + again.workoutId)} />}
-      <Row left={<span class={`tab t-${cl.tape}`} />} title={cl.name} sub={`On the wall, ${workoutMinutes(cl)} min`} onClick={() => go('/workout/' + cl.id)} />
-      <Row left={<span class={`tab t-${st.tape}`} />} title={st.name} sub={`Strength, ${workoutMinutes(st)} min`} onClick={() => go('/workout/' + st.id)} />
-      <Row left={<span class="tab t-flex" />} title={fl.name} sub={`Stretching at home, ${workoutMinutes(fl)} min`} onClick={() => go('/workout/' + fl.id)} />
-      <Row left={<span class="tab t-easy" />} title="Follow a video" sub="Stretching, Pilates and technique" onClick={() => { sessionStorage.setItem('train-tab', 'videos'); go('/train'); }} /></div></section>
+    <section><h2>Ideas for today</h2><Feature w={cl} kind="On the wall" />
+      <div class="list">
+      {again && again.workoutId !== st.id && again.workoutId !== fl.id && again.workoutId !== cl.id && <Row left={<Tile t={again.tape} />} title={again.title} sub="Repeat your last workout" onClick={() => go('/workout/' + again.workoutId)} />}
+      <Row left={<Tile t={st.tape} />} title={st.name} sub={`Strength, ${workoutMinutes(st)} min`} onClick={() => go('/workout/' + st.id)} />
+      <Row left={<Tile t="flex" />} title={fl.name} sub={`Stretching at home, ${workoutMinutes(fl)} min`} onClick={() => go('/workout/' + fl.id)} />
+      <Row left={<Tile t="easy" n="video" />} title="Follow a video" sub="Stretching, Pilates and technique" onClick={() => { sessionStorage.setItem('train-tab', 'videos'); go('/train'); }} /></div></section>
     <button class="link" onClick={() => go('/plans')}>Change plan or goals</button>
     {log && <LogSheet onClose={() => setLog(false)} />}
   </>;

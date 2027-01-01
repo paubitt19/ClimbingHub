@@ -4,7 +4,7 @@ import { exById, exName, set, useStore } from '../lib/store';
 import { fmtLoad } from '../lib/loads';
 import { addDays, iso, monday, nice, pad, parse, relative } from '../lib/date';
 import { streak } from '../lib/stats';
-import { Icon, Page, Row, Seg, Strip, TAPE, go, toast } from './bits';
+import { Icon, Page, Row, Seg, Strip, Tile, go, toast } from './bits';
 import { ClimbForm, ClimbRow } from './Climbs';
 import { ActivityForm, LIMITS, LogSheet, SessionForm } from './SessionForm';
 import { grippyText } from '../lib/grippy';
@@ -28,12 +28,12 @@ export function LogPage() {
       <div class="list">{P.map(p => <Row key={p.id} title={findWorkout(p.workoutId)?.name ?? 'Deleted workout'} sub="Planned" onClick={() => go('/workout/' + p.workoutId)} right={undefined} />)}{S.map(s => <SessionRow key={s.id} s={s} />)}{C.map(c => <ClimbRow key={c.id} c={c} onClick={() => setE(c)} />)}</div>
       {P.length > 0 && <button class="link" onClick={() => { set({ planned: d.planned.filter(p => p.date !== day) }); toast('Removed from calendar'); }}>Remove planned workouts from this day</button>}
       {day < today && <button class="btn ghost" onClick={() => setAdd(true)}>Log a session on this day</button>}{day > today && <button class="btn ghost" onClick={() => go('/train')}>Plan a workout</button>}</section>
-    <button class="link" onClick={() => go('/climbs')}>All single climbs</button>
+    <div class="list"><Row title="All single climbs" left={<Tile t="easy" n="list" />} onClick={() => go('/climbs')} /></div>
     {recent.length > 0 && !(day === today && S.length > 0) && <section><h2>Recent sessions</h2><div class="list">{recent.map(s => <SessionRow key={s.id} s={s} date />)}</div></section>}
     {add && <LogSheet date={day} onClose={() => setAdd(false)} />}{e && <ClimbForm edit={e} onClose={() => setE(null)} />}
   </Page>;
 }
-const SessionRow = ({ s, date }: { s: SessionLog; date?: boolean }) => <Row onClick={() => go('/session/' + s.id)} left={<span class={`tab t-${s.tape}`} title={TAPE[s.tape]} />} title={s.title} sub={`${date ? relative(s.date) + ', ' : ''}${s.minutes} min${s.effort ? `, effort ${s.effort} of 10` : ''}${s.climbing?.climbs ? `, ${s.climbing.climbs} climbs` : ''}`} />;
+const SessionRow = ({ s, date }: { s: SessionLog; date?: boolean }) => <Row onClick={() => go('/session/' + s.id)} left={<Tile t={s.tape} />} title={s.title} sub={`${date ? relative(s.date) + ', ' : ''}${s.minutes} min${s.effort ? `, effort ${s.effort} of 10` : ''}${s.climbing?.climbs ? `, ${s.climbing.climbs} climbs` : ''}`} />;
 export function SessionPage({ id }: { id: string }) {
   const d = useStore(), s = d.sessions.find(x => x.id === id), [edit, setEdit] = useState(false);
   if (!s) return <Page title="Session" onBack="/log"><p>This session was deleted.</p></Page>;

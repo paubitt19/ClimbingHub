@@ -1,8 +1,5 @@
 import { Component, render, type ComponentChildren } from 'preact';
 import { useEffect, useState } from 'preact/hooks';
-import '@fontsource/barlow/latin-400.css';
-import '@fontsource/barlow/latin-600.css';
-import '@fontsource/barlow-condensed/latin-600.css';
 import './style.css';
 import { watchTheme } from './lib/theme';
 import { forgetData, load, useStore } from './lib/store';
@@ -29,10 +26,10 @@ function App() {
   const d = useStore(), [path, setPath] = useState(read);
   useEffect(() => { const f = () => { bumpNav(); setPath(read()); scrollTo(0, 0); }; addEventListener('hashchange', f); if (read() !== path) setPath(read()); return () => removeEventListener('hashchange', f); }, []);
   const [, a, b] = path.split('/');
-  if (!d.settings.onboarded && a !== 'install' && a !== 'evidence') return <Onboarding />;
+  if (!d.settings.onboarded && a !== 'install' && a !== 'evidence') return <><div class="cap" aria-hidden="true" /><div class="ground-bg" aria-hidden="true" /><Onboarding /></>;
   const view = a === '' ? <Today /> : a === 'train' ? <Train /> : a === 'log' ? <LogPage /> : a === 'progress' ? <Progress /> : a === 'more' ? <More /> : a === 'workout' ? <WorkoutPage id={b} key={b} /> : a === 'exercise' ? <ExercisePage id={b} key={b} /> : a === 'exercise-new' ? <ExerciseForm id={b} key={b} /> : a === 'build' ? <Builder id={b} key={b} /> : a === 'session' ? <SessionPage id={b} key={b} /> : a === 'climbs' ? <ClimbsPage /> : a === 'tests' ? <TestsPage /> : a === 'plan' ? <PlanPage /> : a === 'plans' ? <PlansPage /> : a === 'grippy' ? <GrippyPage /> : a === 'settings' ? <SettingsPage /> : a === 'evidence' ? <EvidencePage /> : a === 'install' ? <InstallPage /> : a === 'play' ? <Player /> : <Page title="Not found"><p>This page does not exist.</p><button class="btn" onClick={() => go('/')}>Go to Today</button></Page>;
   const tab = PARENT[a] ?? '/' + a;
-  return <><div class="cap" aria-hidden="true" /><Guard key={path}>{view}</Guard>{a !== 'play' && d.settings.onboarded && <nav class="tabs" aria-label="Main">{TABS.map(([p, t, i]) => <a key={p} href={'#' + p} aria-current={tab === p ? 'page' : undefined}><Icon n={i} /><span>{t}</span></a>)}</nav>}<Toast /><Update /></>;
+  return <><div class="cap" aria-hidden="true" /><div class="ground-bg" aria-hidden="true" /><Guard key={path}>{view}</Guard>{a !== 'play' && d.settings.onboarded && <nav class="tabs" aria-label="Main">{TABS.map(([p, t, i]) => <a key={p} href={'#' + p} aria-current={tab === p ? 'page' : undefined}><Icon n={i} /><span>{t}</span></a>)}</nav>}<Toast /><Update /></>;
 }
 let waiting: ServiceWorker | null = null; let notify: (() => void) | null = null;
 function Update() { const [, t] = useState(0); useEffect(() => { notify = () => t(x => x + 1); }, []); return waiting && read() !== '/play' ? <div class="update"><span>A new version is ready.</span><button class="btn small" onClick={() => waiting?.postMessage('skip')}>Update</button></div> : null; }
