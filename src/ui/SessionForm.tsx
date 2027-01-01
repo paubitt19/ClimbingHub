@@ -1,6 +1,7 @@
 import { useState } from 'preact/hooks';
 import type { ClimbKind, Limiter, SessionLog, Tape } from '../types';
 import { KIND_LABEL, french, gradeIndex, gradesFor, isRope } from '../data/grades';
+import { EXERCISES } from '../data/exercises';
 import { get, set } from '../lib/store';
 import { isClosed, key } from '../lib/plan';
 import { iso, parse, uid } from '../lib/date';
@@ -10,6 +11,7 @@ import { ClimbForm } from './Climbs';
 export const LIMITS: Record<Limiter, string> = { fingers: 'Fingers', pull: 'Pulling', pump: 'Pump', technique: 'Technique', head: 'Head', skin: 'Skin', tired: 'Tired' };
 const KINDS: [ClimbKind, string][] = [['boulder', 'Boulder'], ['kilter', 'Kilter'], ['lead', 'Lead'], ['toprope', 'Top rope']];
 export const climbingTitle = (k: ClimbKind[]) => (k.length === 1 ? { boulder: 'Bouldering', kilter: 'Kilter Board', lead: 'Lead climbing', toprope: 'Top-rope climbing' }[k[0]] : k.length ? k.map((x, i) => (i ? KIND_LABEL[x].toLowerCase() : KIND_LABEL[x])).join(' and ') : 'Climbing');
+const METHODS = EXERCISES.filter(e => (e.cat === 'climb' || e.cat === 'drill') && e.id !== 'freeclimb').map(e => [e.id, e.name] as [string, string]);
 const at = (day: string) => (day === iso() ? Date.now() : parse(day).getTime() + 18 * 36e5);
 
 /** The single place to add something to the log. */
@@ -36,11 +38,11 @@ export function SessionForm({ date, edit, onClose }: { date?: string; edit?: Ses
   const [kinds, setK] = useState<ClimbKind[]>(c0?.kinds ?? (logged.length ? [...new Set(logged.map(c => c.kind))] : last?.climbing?.kinds ?? ['boulder']));
   const [min, setMin] = useState(edit?.minutes ?? last?.minutes ?? 90), [effort, setE] = useState(edit?.effort), [n, setN] = useState<number | undefined>(c0 ? c0.climbs : logged.length || undefined);
   const [boulder, setB] = useState(c0 ? c0.boulder : best(false)), [rope, setR] = useState(c0 ? c0.rope : best(true)), [metres, setM] = useState(c0?.metres), [energy, setEn] = useState(c0?.energy ? String(c0.energy) : ''), [limits, setL] = useState<Limiter[]>(c0?.limits ?? []);
-  const [pain, setP] = useState(String(edit?.pain ?? 0)), [notes, setO] = useState(edit?.notes ?? ''), [day, setD] = useState(day0), [more, setMore] = useState(!!edit);
+  const [methods, setMe] = useState<string[]>(c0?.methods ?? []), [pain, setP] = useState(String(edit?.pain ?? 0)), [notes, setO] = useState(edit?.notes ?? ''), [day, setD] = useState(day0), [more, setMore] = useState(!!edit);
   const p = d.plan, bonus = !edit && !d.settings.goals && p && !p.finished && !isClosed(p, 'C') && day >= p.weekStart, [asC, setC] = useState(false);
   const ropes = kinds.some(isRope), walls = kinds.some(k => !isRope(k));
   const save = () => {
-    const climbing = { kinds, climbs: n, metres, boulder: walls ? boulder : undefined, rope: ropes ? rope : undefined, energy: energy ? (+energy as 1 | 2 | 3) : undefined, limits: limits.length ? limits : undefined };
+    const climbing = { kinds, climbs: n, metres, boulder: walls ? boulder : undefined, rope: ropes ? rope : undefined, energy: energy ? (+energy as 1 | 2 | 3) : undefined, limits: limits.length ? limits : undefined, methods: methods.length ? methods : undefined };
     const slot = asC && bonus ? { slot: 'C', week: p!.week, cycle: p!.cycle } : {};
     const s: SessionLog = { ...(edit ?? { id: uid(), start: at(day), entries: [] }), ...slot, date: day, start: edit && edit.date === day ? edit.start : at(day), minutes: min, title: climbingTitle(kinds), tape: ropes && !walls ? 'endurance' : 'power', effort, pain: +pain || undefined, notes: notes.trim() || undefined, climbing };
     const cur = get(); void set({ sessions: edit ? cur.sessions.map(x => (x.id === s.id ? s : x)) : [...cur.sessions, s], plan: slot.slot ? { ...p!, done: { ...p!.done, [key(p!.week, 'C')]: day } } : cur.plan }); toast('Session saved'); onClose();
@@ -54,8 +56,9 @@ export function SessionForm({ date, edit, onClose }: { date?: string; edit?: Ses
     {more ? <><Field label="Metres climbed" hint="Number of routes times the wall height is close enough."><Stepper label="Metres" value={metres} min={0} max={5000} step={10} unit="m" onChange={v => setM(v || undefined)} /></Field>
       <Field label="Energy before you started"><Seg label="Energy" value={energy} onChange={setEn} options={[['1', 'Low'], ['2', 'Normal'], ['3', 'High']]} /></Field>
       <Field label="What held you back?"><Chips label="What held you back?" all={Object.entries(LIMITS) as [Limiter, string][]} value={limits} onChange={setL} /></Field>
+      <details class="raw" open={methods.length > 0}><summary>Drills and methods{methods.length ? ` (${methods.length})` : ''}</summary><Chips label="Drills and methods" all={METHODS} value={methods} onChange={setMe} /></details>
       <Field label="Finger pain"><Seg label="Finger pain" value={pain} onChange={setP} options={[['0', 'None'], ['1', 'Slight'], ['2', 'Clear']]} /></Field>
-      <label class="field"><span class="label">Notes</span><textarea rows={3} value={notes} onInput={e => setO(e.currentTarget.value)} /></label><label class="field"><span class="label">Date</span><input type="date" value={day} max={iso()} onInput={e => e.currentTarget.value && setD(e.currentTarget.value)} /></label></> : <button class="link" onClick={() => setMore(true)}>Add metres, energy, pain, notes or another date</button>}
+      <label class="field"><span class="label">Notes</span><textarea rows={3} value={notes} onInput={e => setO(e.currentTarget.value)} /></label><label class="field"><span class="label">Date</span><input type="date" value={day} max={iso()} onInput={e => e.currentTarget.value && setD(e.currentTarget.value)} /></label></> : <button class="link" onClick={() => setMore(true)}>Add metres, drills, pain, notes or another date</button>}
     {bonus && <label class="check"><input type="checkbox" checked={asC} onChange={e => setC(e.currentTarget.checked)} /><span>Count it as this week’s bonus session in the plan</span></label>}
     <div class="sheet-go"><button class="btn big" disabled={!kinds.length || !day} onClick={save}>Save session</button></div>
   </Sheet>;

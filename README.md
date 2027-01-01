@@ -10,6 +10,10 @@ An offline training app for climbers: structured plans or casual weekly goals, a
 
 Safari and the installed app keep separate data, so install before logging. Export a backup in **More > Settings and backup** every few weeks.
 
+## Climbing methods and drills
+
+Limit bouldering, 4×4s, boulder intervals, problems on the minute, short hard links, 90/90 intervals, up-down-ups, pyramids and 11 technique drills. Each has steps, mistakes, easier and harder versions, a drawing and its sources. The player times rounds and rests. Interval bouldering has one small controlled trial behind it; most of the rest is coaching practice and is labelled that way.
+
 ## Timer sound with a locked phone
 
 iOS suspends Web Audio when the phone locks. With **More > Settings > Keep going when the phone locks**, all beeps of an exercise are rendered into one audio track that plays like a song. Whether iOS keeps it running in a Home Screen app depends on the version, so the setting has a test button. It pauses other music and is off by default. Sets are only logged automatically up to the point where the track really played.

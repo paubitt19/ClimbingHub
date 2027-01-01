@@ -27,7 +27,25 @@ const traverse: Pose = { v: 'f', props: [{ k: 'nofloor' }, { k: 'holds', pts: [[
     { p: [106, 106], t: 0, aL: [74, 56, -1], aR: [142, 56, 1], lL: [84, 150, 1], lR: [152, 150, -1], fL: 240, fR: 120 }], hi: ['foreL', 'foreR'], ms: 1500 };
 const rope: Pose = { ...climb, props: [...climb.props!, { k: 'rope', from: [100, 14], to: 'pelvis' }] };
 
+/* Technique drills: the highlighted limb shows what to pay attention to. */
+const up0 = climb.f[0], up1 = climb.f[1];
+const DRILL_POSES: Record<string, Pose> = {
+  quietfeet: { ...climb, props: [...climb.props!, { k: 'arrow', d: 'M146 96V116m-6-8 6 8 6-8' }], f: [{ ...up0, lR: [134, 112, -1] }, { ...up0, lR: [134, 124, -1] }], hi: ['thighR', 'shinR'], ms: 1500 },
+  hoverhands: { ...climb, f: [{ ...up1, aR: [136, 42, 1] }, { ...up1, aR: [139, 38, 1] }], hi: ['upperR', 'foreR'], ms: 1500 },
+  straightarms: { v: 'f', props: [{ k: 'nofloor' }, { k: 'holds', pts: [[64, 40], [136, 40], [66, 158], [136, 158], [100, 14], [34, 92], [168, 96], [100, 188]] }], f: [{ p: [100, 130], t: 0, aL: [64, 42, -1], aR: [136, 42, 1], lL: [66, 158, 1], lR: [136, 158, -1], fL: 240, fR: 120 }, { p: [92, 128], t: -4, aL: [64, 42, -1], aR: [136, 42, 1], lL: [66, 158, 1], lR: [136, 158, -1], fL: 240, fR: 120 }], hi: ['upperL', 'foreL', 'upperR', 'foreR'], ms: 1700 },
+  slowclimb: { ...climb, f: [up0, { ...up0, p: [102, 99], aR: [144, 52, 1] }, up1, { ...up0, p: [102, 99], aR: [144, 52, 1] }], hi: ['torso'], ms: 2600 },
+  rooting: { ...climb, props: [...climb.props!, { k: 'arrow', d: 'M84 156V180m-6-8 6 8 6-8' }], f: [{ ...up0, p: [100, 100] }, { ...up0, p: [82, 104], t: 2 }], hi: ['thighL', 'shinL'], ms: 1500 },
+  downclimb: { ...climb, props: [...climb.props!, { k: 'arrow', d: 'M180 60V104m-8-10 8 10 8-10' }], f: [{ ...up1, lR: [134, 128, -1] }, { ...up0, p: [100, 114], lR: [150, 166, -1], fR: 110 }], hi: ['thighR', 'shinR'], ms: 1500 },
+  flagging: { v: 'f', props: [{ k: 'nofloor' }, { k: 'holds', pts: [[60, 52], [126, 24], [84, 170], [30, 110], [100, 196], [170, 60]] }], f: [{ p: [90, 100], t: 10, aL: [60, 54, -1], aR: [126, 38, 1], lL: [84, 168, 1], lR: [158, 130, -1], fL: 240, fR: 100 }, { p: [92, 104], t: 4, aL: [60, 54, -1], aR: [122, 60, 1], lL: [84, 168, 1], lR: [104, 168, -1], fL: 240, fR: 140 }], hi: ['thighR', 'shinR'], ms: 1500 },
+  deadpoint: { ...climb, props: [...climb.props!, { k: 'arrow', d: 'M176 104V58m-8 10 8-10 8 10' }], f: [{ ...up0, p: [104, 120], t: 0, aR: [146, 76, 1] }, { ...up0, p: [106, 88], t: 6, aR: [138, 30, 1] }], hi: ['thighL', 'thighR', 'torso'], ms: 750 },
+  routeread: { v: 's', props: [{ k: 'wall', x: 176, top: 8 }, { k: 'holds', pts: [[168, 24], [168, 62], [168, 98], [168, 140]] }], f: [{ ...stand(74), hd: -12, aL: [110, 40, 1], aR: [112, 62, 1] }, { ...stand(74), hd: -18, aL: [112, 62, 1], aR: [106, 28, 1] }], hi: ['upperR', 'foreR', 'upperL', 'foreL'], ms: 1100 },
+  threeways: { ...climb, f: [up1, { ...up1, p: [90, 96], t: 10, lR: [150, 166, -1], fR: 110 }, { ...up1, p: [112, 92], t: -4, aL: [62, 50, -1], lL: [60, 98, 1], fL: 250 }], hi: ['thighL', 'shinL', 'thighR', 'shinR'], ms: 1500 },
+  filmself: { v: 's', props: [{ k: 'wall', x: 176, top: 8 }, { k: 'holds', pts: [[168, 24], [168, 62], [168, 98], [168, 140]] }, { k: 'block', at: 'handR' }], f: [{ ...stand(74), aL: [106, 62, 1], aR: [110, 60, 1] }], hi: ['foreR', 'foreL'] },
+  updownup: { ...rope, props: [...rope.props!, { k: 'arrow', d: 'M180 150V52m-8 10 8-10 8 10' }] },
+};
+
 export const POSES: Record<string, Pose> = {
+  ...DRILL_POSES, onminute: climb, pyramid: climb, shortlinks: board, ninety: traverse,
   pulse: { v: 'f', ms: 450, f: [{ p: [100, 105], t: 0, aL: [80, 104, 1], aR: [120, 104, -1], lL: [94, 175, 1], lR: [106, 175, -1] }, { p: [100, 98], t: 0, aL: [72, 14, -1], aR: [128, 14, 1], lL: [68, 164, 1], lR: [132, 164, -1] }], hi: ['shinL', 'shinR'] },
   pullapart: { v: 'f', f: [{ ...stand(), aL: [86, 68, -1], aR: [114, 68, 1] }, { ...stand(), aL: [40, 62, -1], aR: [160, 62, 1] }], props: [{ k: 'band', from: 'handL', to: 'handR' }], hi: ['upperL', 'upperR'] },
   armcircles: { v: 's', f: [{ ...stand(), aL: [100, 12, 1], aR: [104, 12, 1] }, { ...stand(), aL: [146, 60, 1], aR: [148, 62, 1] }, { ...stand(), aL: [100, 108, 1], aR: [96, 108, 1] }, { ...stand(), aL: [54, 62, -1], aR: [52, 60, -1] }], hi: ['upperR', 'foreR'], ms: 500 },

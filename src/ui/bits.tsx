@@ -51,10 +51,10 @@ export function Row({ title, sub, onClick, right, left }: { title: ComponentChil
   const inner = <>{left}<span class="grow"><b>{title}</b>{sub && <small>{sub}</small>}</span>{right}</>;
   return onClick ? <button class="row" onClick={onClick}>{inner}</button> : <div class="row">{inner}</div>;
 }
-export function Sources({ level, refs }: { level?: Evidence; refs?: string[] }) {
+export function Sources({ level, refs, links }: { level?: Evidence; refs?: string[]; links?: { by: string; url: string }[] }) {
   if (!level) return null;
   return <div class="sources"><p><b class={`ev ev-${level}`}>{EVIDENCE[level].label}.</b> {EVIDENCE[level].text}</p>
-    {refs?.map(refById).filter(Boolean).map(r => <details key={r!.id}><summary>{r!.short}: {r!.title}</summary><p>{r!.finding}</p><p class="dim">{r!.limits}</p><a href={r!.url} target="_blank" rel="noopener">Read the study</a></details>)}</div>;
+    {refs?.map(refById).filter(Boolean).map(r => <details key={r!.id}><summary>{r!.short}: {r!.title}</summary><p>{r!.finding}</p><p class="dim">{r!.limits}</p><a href={r!.url} target="_blank" rel="noopener">Read the study</a></details>)}{!!links?.length && <p class="links">Described by {links.map((l, i) => <span key={l.url}>{i ? (i === links.length - 1 ? ' and ' : ', ') : ''}<a href={l.url} target="_blank" rel="noopener">{l.by}</a></span>)}.</p>}</div>;
 }
 export const Field = ({ label, children, hint }: { label: string; children: ComponentChildren; hint?: string }) => <div class="field"><span class="label">{label}</span>{children}{hint && <small class="dim">{hint}</small>}</div>;
 export function Chips<T extends string>({ all, value, onChange, label }: { all: [T, string][]; value: T[]; onChange: (v: T[]) => void; label: string }) {

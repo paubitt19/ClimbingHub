@@ -1,5 +1,5 @@
 import type { Goals, Video, VideoKind } from '../types';
-export const VIDEO_KIND: Record<VideoKind, string> = { hips: 'Hips', front: 'Front splits', side: 'Side splits', body: 'Whole body', pilates: 'Pilates', core: 'Core' };
+export const VIDEO_KIND: Record<VideoKind, string> = { hips: 'Hips', front: 'Front splits', side: 'Side splits', body: 'Whole body', pilates: 'Pilates', core: 'Core', technique: 'Climbing technique', power: 'Climbing endurance and power' };
 /* Titles and channels were checked with YouTube on 31 December 2026. Lengths come from the title, thumbnail or description, and are left out where neither gives one. */
 export const VIDEOS: Video[] = [
   { id: 'FIXJZhQz4V8', title: 'Lower Body Flexibility Follow Along', channel: 'Lattice Training', kind: 'hips', minutes: 6, climbers: true, note: 'Short hip and leg routine for busy days.' },
@@ -30,6 +30,26 @@ export const VIDEOS: Video[] = [
   { id: 'KV7Kp8P1twg', title: 'Can You Last 10 Minutes? Hollow Body Abs', channel: 'Chala Moves', kind: 'core', minutes: 10, hard: true, note: '40 seconds on, 20 off.' },
   { id: 'gTOqv-wDg_w', title: '10-Minute Calisthenics Routine for Climbers', channel: 'Lattice Training', kind: 'core', minutes: 10, climbers: true },
   { id: 'vWuGrSz6kFs', title: '30 Minute Mobility and Core Workout', channel: 'School of Calisthenics', kind: 'core', minutes: 30 },
+  { id: '6IUF1HrYUJ8', title: 'Essential Footwork Drills', channel: 'Lattice Training', kind: 'technique', minutes: 9, climbers: true },
+  { id: 'MSoKP919jxo', title: '3 Crucial Drills to Add to Your Warm-up', channel: 'Catalyst Climbing', kind: 'technique', minutes: 17, climbers: true },
+  { id: '6a_0TP-pj8Q', title: '12 Climbing Technique Exercises Everyone Should Try', channel: 'Lattice Training', kind: 'technique', minutes: 19, climbers: true },
+  { id: 'fwP1kT1gdx4', title: 'I Tested 20 Climbing Drills, This Is the Best One', channel: 'Movement for Climbers', kind: 'technique', minutes: 6, climbers: true },
+  { id: 'r47a58bIoxc', title: 'The Simplest (Effective) Climbing Movement and Technique Training', channel: 'Power Company Climbing', kind: 'technique', minutes: 18, climbers: true },
+  { id: 'xN3e2e5elak', title: 'Quiet Feet: Climbing Technique Drills', channel: 'Pinkpoint Climbing & Strength Coaching', kind: 'technique', minutes: 1, climbers: true },
+  { id: 'QZVCPF-0d9Y', title: 'Hover Hands: Climbing Technique Drills', channel: 'Pinkpoint Climbing & Strength Coaching', kind: 'technique', minutes: 1, climbers: true },
+  { id: 'xyc_VvqxPps', title: 'Straight Arms: Climbing Technique Drills', channel: 'Pinkpoint Climbing & Strength Coaching', kind: 'technique', minutes: 1, climbers: true },
+  { id: 'MjtTQYZGMeE', title: 'Rooting', channel: 'Power Company Climbing', kind: 'technique', minutes: 1, climbers: true },
+  { id: 'MHb7WYn0S0E', title: 'Step-by-step Guide for Down Climbing', channel: 'Geek Climber', kind: 'technique', minutes: 2, climbers: true },
+  { id: 'OW2cdRMSup4', title: '3 Killer Drills I Use for Flagging', channel: 'Send Edition', kind: 'technique', minutes: 5, climbers: true },
+  { id: 'cre_htAhJh4', title: 'Master the Deadpoint: Very Important Dynamic Movement', channel: 'rockentry', kind: 'technique', minutes: 6, climbers: true },
+  { id: 'XnScNp24xEU', title: 'Route Reading 101, with Louis Parkinson', channel: 'Catalyst Climbing', kind: 'technique', minutes: 9, climbers: true },
+  { id: 'w0m0Ky21wwY', title: 'The Truth About the No. 1 Power Endurance Exercise', channel: 'Lattice Training', kind: 'power', minutes: 7, climbers: true },
+  { id: 'Z4nWebZqDwg', title: '4x4 Bouldering: My Favorite Climbing Exercise', channel: 'Emil Abrahamsson', kind: 'power', minutes: 16, climbers: true },
+  { id: 'iGp2nZHd2DY', title: 'Training Climbing Power Endurance: 3 Common Mistakes', channel: 'Lattice Training', kind: 'power', minutes: 19, climbers: true },
+  { id: 'KZemKtWu1Sc', title: 'The Simplest (Effective) Climbing Endurance Training', channel: 'Power Company Climbing', kind: 'power', minutes: 16, climbers: true },
+  { id: 'RQtii8MxjkQ', title: 'The Simplest (Effective) Hard Bouldering Training', channel: 'Power Company Climbing', kind: 'power', minutes: 16, climbers: true },
+  { id: 'Dh_l-L2oC18', title: 'Never Get Pumped Again: Must-Know Drill for Sport Climbers', channel: 'StrengthClimbing', kind: 'power', minutes: 8, climbers: true },
+  { id: 's9xFZ1epi2U', title: 'Climbing’s Most Misunderstood Training Method', channel: 'Lattice Training', kind: 'power', minutes: 9, climbers: true },
 ];
 export const ARTICLES: { title: string; by: string; url: string }[] = [
   { title: 'Improve your pancake', by: 'Lattice Training', url: 'https://latticetraining.com/blog/flexibility-for-climbers-improve-your-pancake' },

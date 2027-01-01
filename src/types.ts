@@ -1,4 +1,4 @@
-export type Cat = 'warmup' | 'fingers' | 'pull' | 'push' | 'shoulders' | 'core' | 'legs' | 'climb' | 'stretch';
+export type Cat = 'warmup' | 'fingers' | 'pull' | 'push' | 'shoulders' | 'core' | 'legs' | 'climb' | 'drill' | 'stretch';
 export type Tape = 'fingers' | 'power' | 'endurance' | 'body' | 'flex' | 'easy';
 export type Equip = 'hangboard' | 'bar' | 'rings' | 'belt' | 'weights' | 'bench' | 'kettlebell' | 'ball' | 'bands' | 'kilter' | 'wall' | 'rope';
 export type Evidence = 'strong' | 'moderate' | 'limited' | 'coaching';
@@ -30,6 +30,14 @@ export interface Exercise {
   stretch?: StretchArea[];
   alts?: string[];
   custom?: boolean;
+  /** Starting values when it is added to a workout. */
+  item?: Partial<Item>;
+  /** Where in a session it fits best. */
+  when?: string;
+  /** Coaching pages that describe the method. */
+  links?: { by: string; url: string }[];
+  /** YouTube id from the video list. */
+  video?: string;
 }
 
 export interface Item {
@@ -44,7 +52,10 @@ export interface Item {
   off?: number;
   /** Rest after each set in seconds. */
   rest: number;
+  /** Climbing time. With several sets, the time of one round. */
   minutes?: number;
+  /** Climbing against the clock: a new problem every so many seconds, `reps` problems per round. */
+  every?: number;
   sides?: boolean;
   pct?: number;
   /** Target reps in reserve (0 = nothing left). */
@@ -91,7 +102,7 @@ export interface SessionLog {
   video?: string;
 }
 export type Limiter = 'fingers' | 'pull' | 'pump' | 'technique' | 'head' | 'skin' | 'tired';
-export interface ClimbingLog { kinds: ClimbKind[]; climbs?: number; metres?: number; boulder?: string; rope?: string; energy?: 1 | 2 | 3; limits?: Limiter[] }
+export interface ClimbingLog { kinds: ClimbKind[]; climbs?: number; metres?: number; boulder?: string; rope?: string; energy?: 1 | 2 | 3; limits?: Limiter[]; /** Exercise ids of drills and training methods used. */ methods?: string[] }
 export interface GrippyResult { sets?: number; hangs?: number; hangSec?: number; kg?: number; done?: number }
 
 export type ClimbKind = 'boulder' | 'kilter' | 'lead' | 'toprope';
@@ -108,7 +119,7 @@ export interface Planned { id: string; date: string; workoutId: string }
 
 /** Weekly targets for people who do not want a fixed plan. */
 export interface Goals { id: 'casual' | 'flex' | 'free'; climb: number; strength: number; stretch: number }
-export type VideoKind = 'hips' | 'front' | 'side' | 'body' | 'pilates' | 'core';
+export type VideoKind = 'hips' | 'front' | 'side' | 'body' | 'pilates' | 'core' | 'technique' | 'power';
 export interface Video { id: string; title: string; channel: string; kind: VideoKind; minutes?: number; hard?: boolean; climbers?: boolean; note?: string; custom?: boolean }
 
 export interface PlanState {

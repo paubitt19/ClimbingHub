@@ -1,9 +1,9 @@
 import type { Block, Entry, Item, SessionLog, SetLog, Workout } from '../types';
-import { itemSides, itemTarget } from '../data/workouts';
+import { itemSeconds, itemSides, itemTarget } from '../data/workouts';
 import { exById } from './store';
 import { iso, uid } from './date';
 
-export type SegKind = 'prep' | 'work' | 'off' | 'switch' | 'rest' | 'climb';
+export type SegKind = 'prep' | 'work' | 'off' | 'switch' | 'rest' | 'climb' | 'each';
 export interface Seg { k: SegKind; dur: number; n?: number; side?: 1 | 2 }
 export interface Timer { segs: Seg[]; t0: number; pausedAt?: number }
 export interface Active {
@@ -37,6 +37,7 @@ export function segsFor(item: Item, prep: number): Seg[] {
   } else if (item.mode === 'repeater') {
     const n = item.reps![1];
     for (let r = 1; r <= n; r++) { out.push({ k: 'work', dur: item.work!, n: r }); if (r < n) out.push({ k: 'off', dur: item.off!, n: r }); }
+  } else if (item.mode === 'climb' && item.every) { for (let r = 1; r <= item.reps![1]; r++) out.push({ k: 'each', dur: item.every, n: r });
   } else if (item.mode === 'climb') return [{ k: 'climb', dur: item.minutes! * 60 }];
   return out;
 }
@@ -54,6 +55,15 @@ export function blankEntry(item: Item, ease = 1): Entry { return { ex: item.ex, 
 export function addSet(a: Active, s: SetLog, extra: Partial<Entry> = {}): Active {
   const it = itemAt(a)!, k = keyOf(a.b, a.i), e = a.entries[k] ?? blankEntry(it, a.ease);
   return { ...a, last: [a.b, a.i], entries: { ...a.entries, [k]: { ...e, ...extra, sets: [...e.sets, s] } } };
+}
+/** Logs one round of climbing and keeps the total climbing time up to date. */
+export function addRound(a: Active, sec: number, reps?: number): Active {
+  const n = addSet(a, { sec, reps }), e = entryOf(n)!;
+  return { ...n, entries: { ...n.entries, [keyOf(a.b, a.i)]: { ...e, minutes: Math.max(1, Math.round(e.sets.reduce((s, x) => s + (x.skipped ? 0 : x.sec ?? 0), 0) / 60)) } } };
+}
+/** Adds an exercise to the end of the current section, so positions already logged stay valid. */
+export function addItem(a: Active, item: Item): Active {
+  const w = structuredClone(a.workout); w.blocks[a.b].items.push(item); return { ...a, workout: w };
 }
 /** Warm-up moves that can be ticked off together, starting at the current one. */
 export function checklist(a: Active): [number, number][] {
@@ -101,14 +111,15 @@ export function adaptFingers(w: Workout, f: 'fine' | 'tender' | 'painful'): Work
   const c = structuredClone(w), hard = (id: string) => exById(id)?.hardFingers;
   c.blocks = c.blocks.map(b => ({ ...b, items: b.items.flatMap((it): Item[] => {
     if (f === 'tender') {
+      if (it.ex === 'deadpoint' || it.ex === 'hoverhands') return [{ ...it, ex: 'quietfeet', note: undefined }];
       if (!hard(it.ex)) return [it];
-      if (it.mode === 'climb') return [{ ...it, ex: 'volume', note: 'Changed because your fingers are tender: big holds, open hand, nothing near your limit.' }];
+      if (exById(it.ex)?.cat === 'climb') return [{ ex: 'volume', mode: 'climb', sets: 1, rest: 0, minutes: Math.min(30, Math.round(itemSeconds(it) / 60)), note: 'Changed because your fingers are tender: big holds, open hand, nothing near your limit.' }];
       if (it.mode === 'grippy') return [{ ex: 'lighthang', mode: 'time', sets: 6, work: 10, rest: 50, note: 'Replaces Grippy today because your fingers are tender.' }];
       if (it.test) return [];
       return [{ ...it, sets: Math.max(2, Math.ceil(it.sets / 2)), pct: it.pct ? it.pct * 0.8 : undefined, rir: 3, note: 'Reduced because your fingers are tender. Stop if it gets worse.' }];
     }
     const grip = ['fingerramp', 'pinchlift', 'platepinch', 'lighthang'].includes(it.ex);
-    return hard(it.ex) || grip || exById(it.ex)?.cat === 'climb' || it.ex === 'easyclimb' ? [] : [it];
+    return hard(it.ex) || grip || ['climb', 'drill'].includes(exById(it.ex)?.cat ?? '') || it.ex === 'easyclimb' ? [] : [it];
   }) })).filter(b => b.items.length);
   return c;
 }

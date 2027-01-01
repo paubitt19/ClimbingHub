@@ -1,14 +1,17 @@
 import { useEffect, useState } from 'preact/hooks';
 import type { Tape, Video, VideoKind } from '../types';
 import { ARTICLES, VIDEOS, VIDEO_KIND, youtubeId } from '../data/videos';
+import { EXERCISES } from '../data/exercises';
 import { get, set, useStore } from '../lib/store';
 import { relative } from '../lib/date';
-import { Field, Icon, Seg, Sheet, Sources, Stepper, Text, toast } from './bits';
+import { Field, Icon, Seg, Sheet, Sources, Stepper, Text, go, toast } from './bits';
 import { ActivityForm } from './SessionForm';
 
-const tapeOf = (k: VideoKind): Tape => (k === 'pilates' || k === 'core' ? 'body' : 'flex');
+const tapeOf = (k: VideoKind): Tape => (k === 'pilates' || k === 'core' ? 'body' : k === 'technique' ? 'easy' : k === 'power' ? 'endurance' : 'flex');
 type F = 'all' | 'climbers' | 'hard' | 'mine' | VideoKind;
 const useOnline = () => { const [on, set] = useState(navigator.onLine); useEffect(() => { const f = () => set(navigator.onLine); addEventListener('online', f); addEventListener('offline', f); return () => { removeEventListener('online', f); removeEventListener('offline', f); }; }, []); return on; };
+/** A video shown next to the exercise it explains. */
+export function VideoLink({ id }: { id: string }) { const v = VIDEOS.find(x => x.id === id); return v ? <a class="vrow" href={`https://www.youtube.com/watch?v=${v.id}`} target="_blank" rel="noopener"><Thumb v={v} /><span><b>{v.title}</b><small>{v.channel} on YouTube</small></span></a> : null; }
 function Thumb({ v }: { v: Video }) { const [bad, setBad] = useState(false); return <span class="vthumb">{!bad && <img src={`https://i.ytimg.com/vi/${v.id}/hqdefault.jpg`} alt="" loading="lazy" decoding="async" onError={() => setBad(true)} />}<i><Icon n="play" size={22} /></i>{v.minutes && <b>{v.minutes} min</b>}</span>; }
 export function Videos() {
   const d = useStore(), online = useOnline(), [f, setF] = useState<F>(() => (sessionStorage.getItem('vid') as F) || 'all'), [open, setOpen] = useState<Video | null>(null), [add, setAdd] = useState(false);
@@ -27,13 +30,13 @@ export function Videos() {
   </>;
 }
 function VideoSheet({ v, online, onClose }: { v: Video; online: boolean; onClose: () => void }) {
-  const d = useStore(), [play, setPlay] = useState(false), [log, setLog] = useState(false), last = d.sessions.filter(s => s.video === v.id).at(-1);
+  const d = useStore(), [play, setPlay] = useState(false), [log, setLog] = useState(false), last = d.sessions.filter(s => s.video === v.id).at(-1), teach = v.kind === 'technique' || v.kind === 'power', uses = EXERCISES.filter(e => e.video === v.id);
   if (log) return <ActivityForm video={{ id: v.id, title: v.title, minutes: v.minutes, tape: tapeOf(v.kind) }} onClose={onClose} />;
   return <Sheet title={v.title} onClose={onClose}>
     {play ? <iframe class="vframe" src={`https://www.youtube-nocookie.com/embed/${v.id}?autoplay=1&playsinline=1&rel=0`} title={v.title} allow="autoplay; encrypted-media; picture-in-picture; fullscreen" allowFullScreen referrerPolicy="strict-origin-when-cross-origin" /> : <button class="vbig" disabled={!online} aria-label="Play here" onClick={() => setPlay(true)}><Thumb v={v} /></button>}
     <p>{v.channel}. {VIDEO_KIND[v.kind]}{v.minutes ? `, ${v.minutes} minutes` : ''}{v.hard ? ', intense' : ''}.{v.note ? ` ${v.note}` : ''}</p>{last && <p class="dim">Last done {relative(last.date).toLowerCase()}.</p>}
     <a class="btn big" href={`https://www.youtube.com/watch?v=${v.id}`} target="_blank" rel="noopener">Open in YouTube <Icon n="out" size={20} /></a>
-    <button class="btn ghost" onClick={() => setLog(true)}>I did it, log it</button>
+    {!teach && <button class="btn ghost" onClick={() => setLog(true)}>I did it, log it</button>}{uses.map(e => <button key={e.id} class="btn ghost" onClick={() => go('/exercise/' + e.id)}>Practise: {e.name}</button>)}
     {v.custom && <button class="btn danger" onClick={() => { set({ videos: get().videos.filter(x => x.id !== v.id) }); onClose(); toast('Video removed'); }}>Remove video</button>}
   </Sheet>;
 }

@@ -11,7 +11,7 @@ export function stretchMinutes(sessions: SessionLog[], from: string, to: string)
 /** Working sets per muscle. Warm-ups, tests and sets marked as easy do not count. */
 export function hardSets(sessions: SessionLog[], from: string, to: string): Record<string, number> {
   const o: Record<string, number> = {};
-  for (const s of sessions) if (s.date >= from && s.date <= to) for (const e of s.entries) { const x = exById(e.ex); if (!x || e.mode === 'climb' || x.cat === 'warmup' || x.cat === 'stretch' || (e.rir ?? 0) >= 4 || (e.pct ?? 1) < 0.6) continue; const n = e.sets.filter(q => !q.skipped && (q.rir ?? 0) < 4).length; x.muscles.forEach(m => (o[m] = (o[m] ?? 0) + n)); }
+  for (const s of sessions) if (s.date >= from && s.date <= to) for (const e of s.entries) { const x = exById(e.ex); if (!x || x.cat === 'climb' || x.cat === 'drill' || e.mode === 'climb' || x.cat === 'warmup' || x.cat === 'stretch' || (e.rir ?? 0) >= 4 || (e.pct ?? 1) < 0.6) continue; const n = e.sets.filter(q => !q.skipped && (q.rir ?? 0) < 4).length; x.muscles.forEach(m => (o[m] = (o[m] ?? 0) + n)); }
   return o;
 }
 export const weeksBack = (today: string, n: number) => Array.from({ length: n }, (_, i) => { const from = addDays(monday(today), -7 * (n - 1 - i)); return { from, to: addDays(from, 6) }; });
@@ -28,13 +28,13 @@ const STRENGTH = ['fingers', 'pull', 'push', 'shoulders', 'core', 'legs'];
 export function kindsOf(s: SessionLog): { climb: boolean; strength: boolean; stretch: boolean } {
   const cats = s.entries.filter(e => e.minutes || e.sets.some(q => !q.skipped)).map(e => ({ id: e.ex, cat: exById(e.ex)?.cat }));
   return {
-    climb: !!s.climbing || cats.some(c => c.cat === 'climb' && c.id !== 'easyclimb'),
+    climb: !!s.climbing || cats.some(c => c.cat === 'climb') || climbMinutes(s) >= 10,
     strength: s.tape !== 'flex' && (cats.filter(c => STRENGTH.includes(c.cat ?? '')).length >= 2 || cats.some(c => c.id === 'grippy') || (!s.entries.length && !s.climbing && s.tape === 'body')),
     stretch: s.tape === 'flex',
   };
 }
 export function climbMinutes(s: SessionLog): number {
-  return s.climbing ? s.minutes : s.entries.reduce((n, e) => n + (exById(e.ex)?.cat === 'climb' ? e.minutes ?? 0 : 0), 0);
+  return s.climbing ? s.minutes : s.entries.reduce((n, e) => n + (['climb', 'drill'].includes(exById(e.ex)?.cat ?? '') ? e.minutes ?? Math.round(e.sets.reduce((a, q) => a + (q.skipped ? 0 : q.sec ?? 0), 0) / 60) : 0), 0);
 }
 /** Progress towards weekly goals. Climbing counts once a day, also when only single climbs were logged. */
 export function goalCounts(sessions: SessionLog[], climbs: Climb[], from: string, to: string) {

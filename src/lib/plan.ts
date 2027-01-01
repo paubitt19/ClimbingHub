@@ -1,5 +1,5 @@
 import type { Block, Item, PlanState, SessionLog, Workout } from '../types';
-import { C, FLEX_FRONT, FLEX_SIDE, G, H, R, post, warm } from '../data/workouts';
+import { C, FLEX_FRONT, FLEX_SIDE, G, GENERAL, H, M, R, RAMP, post, warm } from '../data/workouts';
 import { exById } from './store';
 import { addDays, diffDays } from './date';
 
@@ -34,6 +34,11 @@ const HANG: Record<number, [number, number, number]> = { 2: [4, 0.8, 150], 3: [5
 const PULL: Record<number, [number, number, number]> = { 2: [4, 5, 0.78], 3: [4, 5, 0.8], 4: [2, 5, 0.72], 5: [5, 3, 0.86], 6: [5, 3, 0.88], 7: [4, 2, 0.91], 8: [2, 3, 0.75], 9: [3, 4, 0.84], 10: [3, 4, 0.85], 11: [3, 4, 0.86] };
 const BENCH: Record<number, [number, number, number, number]> = { 2: [3, 6, 8, 0.74], 3: [3, 6, 8, 0.76], 4: [2, 6, 6, 0.66], 5: [4, 5, 5, 0.81], 6: [4, 5, 5, 0.83], 7: [4, 4, 4, 0.85], 8: [2, 5, 5, 0.7], 9: [3, 6, 8, 0.76], 10: [3, 6, 8, 0.77], 11: [3, 6, 8, 0.78] };
 
+/** One technique drill in each warm-up. It replaces part of the easy climbing, so sessions get no longer. */
+const DRILL_A: Record<number, string> = { 2: 'quietfeet', 3: 'downclimb', 4: 'rooting', 5: 'flagging', 6: 'deadpoint', 7: 'rooting', 8: 'slowclimb', 9: 'flagging', 10: 'deadpoint', 11: 'quietfeet' };
+const DRILL_B: Record<number, string> = { 2: 'straightarms', 3: 'hoverhands', 4: 'slowclimb', 5: 'straightarms', 6: 'hoverhands', 7: 'downclimb', 8: 'quietfeet', 9: 'straightarms', 10: 'downclimb', 11: 'rooting' };
+const drillWarm = (id: string, ramp: boolean): Block => ({ title: 'Warm-up', items: [...GENERAL, C('easyclimb', 5), M(id, { minutes: 5 }), ...(ramp ? [RAMP] : [])] });
+
 function dayA(w: number): Block[] {
   const k = weekKind(w), p = phaseOf(w).from;
   if (k === 'test') return [
@@ -43,7 +48,7 @@ function dayA(w: number): Block[] {
     { title: 'Climb', items: [C('volume', 30, 'Easy to moderate volume. The tests were the hard part.')] }, post ];
   const [hs, hp, hr] = HANG[w], [ps, pr, pp] = PULL[w], [bs, bl, bh, bp] = BENCH[w], easy = k === 'easy';
   return [
-    warm(10),
+    drillWarm(DRILL_A[w], true),
     { title: 'Fingers', items: [H('maxhang', hs, 10, hr, { pct: hp, rir: easy ? 3 : 1 })] },
     { title: 'Climb', items: [easy ? C('volume', 30, 'Easy week: stay well below your limit and climb with good technique.') : p === 5 ? C('kilterlimit', 30) : w % 2 ? C('kilterlimit', 32) : C('limit', 32)] },
     { title: 'Strength', items: [R('wpullup', ps, pr, pr, easy ? 120 : 150, { pct: pp, rir: easy ? 4 : 2 }), R('bench', bs, bl, bh, 120, { pct: bp, rir: easy ? 4 : 2 })] },
@@ -59,11 +64,11 @@ function dayB(w: number): Block[] {
     { title: 'Endurance test', items: [{ ex: 'repeater', mode: 'repeater', sets: 1, reps: [40, 40], work: 7, off: 3, rest: 0, pct: 0.6, rir: 0, test: 'endurance', note: 'Hang 7 seconds, rest 3 seconds, until you cannot finish a hang. Tap “End set” when you drop. Use the same load at every retest.' }] },
     { title: 'Climb', items: [C('routes', 30, 'Easy routes or traverses to finish.')] }, post ];
   const climb: Item = easy ? C('easytraverse', 25)
-    : p === 1 ? (w % 2 ? C('traverseint', 32, 'Two or three rounds of 4 laps. Rest as long as you climbed.') : C('routes', 35, 'Four to five routes, one to two grades below your best.'))
+    : p === 1 ? (w % 2 ? M('ninety', { sets: 8, note: 'Use a traverse or a steep wall with big holds. Stay just below the pump.' }) : C('routes', 35, 'Four to five routes, one to two grades below your best.'))
     : p === 5 ? C('routes', 32, 'Four routes near a grade below your best, or traverse intervals without a partner.')
-    : w === 9 ? C('intervals', 38, 'Three rounds of five problems, a new one every 2 minutes. Rest 5 minutes between rounds.') : w === 10 ? C('routes', 40, 'Climb routes in pairs: two in a row, then rest for 8 minutes. Three pairs.') : C('fourbyfour', 35);
+    : w === 9 ? M('intervals', { rest: 300 }) : w === 10 ? M('updownup', { rest: 420, note: 'No partner today? Swap it for traverse intervals.' }) : M('fourbyfour');
   return [
-    warm(10, false),
+    drillWarm(DRILL_B[w], false),
     { title: 'Pinch', items: [H('pinchlift', p === 9 ? 3 : easy ? 2 : 4, 10, 90, { pct: easy ? 0.7 : p === 1 ? 0.8 : 0.86, rir: easy ? 3 : 1 })] },
     { title: 'Climb', items: [climb] },
     { title: 'Upper body', items: [R('row', n, 8, 12, 75, { rir }), R('press', n, 8, 12, 90, { rir }), R('lateral', n, 12, 15, 60, { rir: easy ? 4 : 1 }), ...(easy ? [] : [R('curl', 2, 10, 12, 60, { rir: 1 }), R('facepull', 2, 12, 15, 45, { rir: 2 })])] },
@@ -73,14 +78,14 @@ function dayC(w: number): Block[] {
   const k = weekKind(w), p = phaseOf(w).from, light = k !== 'build';
   if (light) return [
     warm(10, false),
-    { title: 'Climb', items: [C('freeclimb', 40, 'Easy and fun. Leave feeling fresh.')] },
+    { title: 'Climb', items: [M('threeways'), C('freeclimb', 25, 'Easy and fun. Leave feeling fresh.')] },
     { title: 'Balance', items: [R('dip', 2, 6, 8, 90, { rir: 4 }), R('facepull', 2, 12, 15, 45, { rir: 3 }), R('extrot', 2, 12, 15, 30, { rir: 3 })] }, post ];
   const target = p === 1 ? 'Choose a repeater workout of 15–20 minutes. You should finish almost every hang.' : p === 5 ? 'Choose a strength workout with hard hangs and long rests, 15–20 minutes.' : 'Choose a repeater or endurance workout of 15–20 minutes that leaves you pumped.';
   return [
     warm(8),
     { title: 'Fingers in Grippy', items: [G(18, target)] },
     { title: 'Power', items: [R('powerpull', p === 5 ? 4 : 3, 3, 3, 120, { rir: 3, note: 'Fast reps only.' })] },
-    { title: 'Climb', items: [p === 1 ? C('volume', 25) : p === 5 ? C('volume', 25, 'Choose pinch-heavy and dynamic problems.') : C('project', 35)] },
+    { title: 'Climb', items: [p === 1 ? M('routeread', { minutes: 25, note: 'New climbs only, below your limit. Plan each one from the ground first.' }) : p === 5 ? C('volume', 25, 'Choose pinch-heavy and dynamic problems.') : C('project', 35)] },
     { title: 'Balance', items: [R('dip', 3, 6, 10, 90, { rir: 2 }), ...(p === 9 ? [] : [R('ringrow', 2, 8, 12, 60, { rir: 2 })]), R('extrot', 2, 12, 15, 30, { rir: 2 }), H('copenhagen', 2, 20, 20)] }, post ];
 }
 export function buildSession(slot: Slot, w: number): Workout {

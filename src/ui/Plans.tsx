@@ -41,7 +41,7 @@ export function PlansPage() {
 export function GoalsToday() {
   const d = useStore(), g = d.settings.goals!, today = iso(), from = monday(today), c = goalCounts(d.sessions, d.climbs, from, addDays(from, 6)), [log, setLog] = useState(false);
   const last = (id: string) => d.sessions.filter(s => s.workoutId === id).at(-1)?.start ?? 0, oldest = (ids: string[]) => findWorkout([...ids].sort((a, b) => last(a) - last(b))[0])!;
-  const st = oldest(['w-upper', 'w-pull', 'w-max', 'w-core', 'w-pinch']), fl = oldest(['w-side', 'w-front', 'w-short']), again = [...d.sessions].reverse().find(s => s.workoutId && !s.workoutId.startsWith('plan-') && findWorkout(s.workoutId));
+  const st = oldest(['w-upper', 'w-pull', 'w-max', 'w-core', 'w-pinch']), fl = oldest(['w-side', 'w-front', 'w-short']), cl = oldest(['w-44', 'w-tech', 'w-minute', 'w-read', 'w-ninety', 'w-pyramid']), again = [...d.sessions].reverse().find(s => s.workoutId && !s.workoutId.startsWith('plan-') && findWorkout(s.workoutId));
   const rows = ([['climb', 'Climbing', 'endurance'], ['strength', 'Strength', 'body'], ['stretch', 'Stretching', 'flex']] as const).filter(r => g[r[0]] > 0), left = rows.filter(r => c[r[0]] < g[r[0]]).length;
   return <>
     {rows.length > 0 ? <article class="next-card rest"><h2>This week</h2>
@@ -49,10 +49,11 @@ export function GoalsToday() {
       <p class="dim">{left ? 'Any order, any day. A new week starts on Monday.' : 'All goals reached. Anything more is a bonus.'}</p></article> : null}
     <button class="btn big" onClick={() => setLog(true)}>Log a session</button>
     <section><h2>Ideas for today</h2><div class="list">
-      {again && again.workoutId !== st.id && again.workoutId !== fl.id && <Row left={<span class={`tab t-${again.tape}`} />} title={again.title} sub="Repeat your last workout" onClick={() => go('/workout/' + again.workoutId)} />}
+      {again && again.workoutId !== st.id && again.workoutId !== fl.id && again.workoutId !== cl.id && <Row left={<span class={`tab t-${again.tape}`} />} title={again.title} sub="Repeat your last workout" onClick={() => go('/workout/' + again.workoutId)} />}
+      <Row left={<span class={`tab t-${cl.tape}`} />} title={cl.name} sub={`On the wall, ${workoutMinutes(cl)} min`} onClick={() => go('/workout/' + cl.id)} />
       <Row left={<span class={`tab t-${st.tape}`} />} title={st.name} sub={`Strength, ${workoutMinutes(st)} min`} onClick={() => go('/workout/' + st.id)} />
       <Row left={<span class="tab t-flex" />} title={fl.name} sub={`Stretching at home, ${workoutMinutes(fl)} min`} onClick={() => go('/workout/' + fl.id)} />
-      <Row left={<Icon n="video" />} title="Follow a video" sub="Stretching, Pilates and core" onClick={() => { sessionStorage.setItem('train-tab', 'videos'); go('/train'); }} /></div></section>
+      <Row left={<Icon n="video" />} title="Follow a video" sub="Stretching, Pilates and technique" onClick={() => { sessionStorage.setItem('train-tab', 'videos'); go('/train'); }} /></div></section>
     <button class="link" onClick={() => go('/plans')}>{GOAL_NAME[g.id]}: change plan or goals</button>
     {log && <LogSheet onClose={() => setLog(false)} />}
   </>;

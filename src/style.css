@@ -139,3 +139,7 @@ a.row { text-decoration: none; }
 /* Grippy import */
 .gcard { background: var(--panel); border-radius: 16px; padding: 16px; display: grid; gap: 14px; } .gcard .stepper, .gcard input:not([type=checkbox]) { background: var(--wall); } .sheet .gcard { background: none; padding: 0; } .gthumbs { display: flex; gap: 8px; overflow-x: auto; } .gthumbs:empty { display: none; } .gthumbs img { height: 150px; border-radius: 8px; display: block; } .busy { opacity: .7; } .t-track.on, [role=status] .t-track { background: var(--panel); margin-top: 8px; }
 .raw summary { min-height: 44px; padding: 10px 0; cursor: pointer; } .raw pre { white-space: pre-wrap; background: var(--panel); border-radius: 12px; padding: 12px; font: .9375rem/1.4 var(--num); max-height: 40dvh; overflow: auto; user-select: text; -webkit-user-select: text; margin: 0 0 10px; }
+
+/* Climbing methods and drills */
+.vrow { display: grid; grid-template-columns: 128px 1fr; gap: 12px; align-items: center; text-decoration: none; color: inherit; min-height: 72px; } .vrow b { display: block; font-weight: 600; line-height: 1.25; } .vrow small { color: var(--dust); font-size: .9375rem; } .vrow .vthumb i { width: 30px; height: 30px; }
+.how { margin: 0; padding: 14px 16px 14px 36px; background: var(--panel); border-radius: 12px; display: grid; gap: 8px; } .when b { font-weight: 600; } .sources .links a { text-underline-offset: 3px; }

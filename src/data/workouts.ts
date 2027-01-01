@@ -5,6 +5,17 @@ type O = Partial<Item>;
 export const R = (ex: string, sets: number, lo: number, hi: number, rest: number, o: O = {}): Item => ({ ex, mode: 'reps', sets, reps: [lo, hi], rest, ...o });
 export const H = (ex: string, sets: number, work: number, rest: number, o: O = {}): Item => ({ ex, mode: 'time', sets, work, rest, ...o });
 export const C = (ex: string, minutes: number, note?: string): Item => ({ ex, mode: 'climb', sets: 1, minutes, rest: 0, note });
+/** The usual way to do an exercise, used when it is added to a workout. */
+export function defaultItem(id: string): Item {
+  const e = exById(id)!, stretch = e.cat === 'stretch', fingers = e.cat === 'fingers';
+  const base: Item = id === 'grippy' ? { ex: id, mode: 'grippy', sets: 1, minutes: 20, rest: 0 } : id === 'repeater' ? { ex: id, mode: 'repeater', sets: 3, reps: [6, 6], work: 7, off: 3, rest: 150, rir: 1 }
+    : e.mode === 'reps' ? { ex: id, mode: 'reps', sets: 3, reps: [8, 12], rest: 90, rir: 2 } : e.mode === 'climb' ? { ex: id, mode: 'climb', sets: 1, minutes: e.item?.every ? undefined : 20, rest: 0 }
+    : { ex: id, mode: 'time', sets: stretch ? 2 : 3, work: stretch ? 60 : fingers ? 10 : 30, rest: stretch ? 15 : fingers ? 150 : 45 };
+  return { ...base, ...structuredClone(e.item ?? {}) };
+}
+/** A climbing method with the timing from its description. */
+export const M = (ex: string, o: O = {}): Item => ({ ...defaultItem(ex), ...o });
+export const isWall = (id: string) => ['climb', 'drill'].includes(exById(id)?.cat ?? '');
 export const G = (minutes: number, note: string): Item => ({ ex: 'grippy', mode: 'grippy', sets: 1, minutes, rest: 0, note });
 
 export const GENERAL: Item[] = [H('pulse', 1, 120, 0), R('legswing', 1, 10, 10, 0), R('squatopen', 1, 6, 6, 0), R('scappull', 2, 6, 8, 30)];
@@ -43,8 +54,15 @@ export const WORKOUTS: Workout[] = [
   { id: 'w-power', name: 'Explosive pulling and Kilter', tape: 'power', place: 'gym', summary: 'Fast pulling while fresh, then powerful board problems.', evidence: 'limited', refs: ['campus', 'saeterbakken'],
     blocks: [warm(10), { title: 'Speed', items: [R('powerpull', 5, 3, 3, 150, { rir: 3, note: 'Stop a set when you slow down.' })] }, { title: 'Board', items: [C('kilterlimit', 40)] }, { title: 'Core', items: [R('ballslam', 3, 6, 8, 60, { rir: 3 }), R('legraise', 3, 6, 10, 60, { rir: 2 })] }] },
   { id: 'w-kilter', name: 'Kilter Board limit session', tape: 'power', place: 'gym', summary: 'Few, hard tries with full rests at a steep angle.', evidence: 'coaching', blocks: [warm(12), { title: 'Board', items: [C('kilterlimit', 50)] }, { title: 'Core', items: [H('lever', 3, 12, 75), H('hollow', 2, 30, 45)] }] },
-  { id: 'w-pe', name: 'Power endurance: boulder intervals', tape: 'endurance', place: 'gym', summary: 'Repeated hard climbing with short rests, for long boulders and pumpy cruxes.', evidence: 'coaching', refs: ['devise'], blocks: [warm(12, false), { title: 'Intervals', items: [C('intervals', 45, 'Three rounds of five problems. A new problem every 2 minutes, 6 minutes between rounds.')] }] },
-  { id: 'w-44', name: 'Boulder 4×4', tape: 'endurance', place: 'gym', summary: 'Four problems back to back for four rounds.', evidence: 'coaching', blocks: [warm(12, false), { title: '4×4', items: [C('fourbyfour', 35)] }] },
+  { id: 'w-pe', name: 'Boulder intervals', tape: 'endurance', place: 'gym', summary: 'Repeated hard climbing with short rests, for long boulders and pumpy cruxes. The timer runs the clock for you.', evidence: 'limited', refs: ['intervalboulder', 'climbmeta'], blocks: [warm(12, false), { title: 'Intervals', items: [M('intervals')] }] },
+  { id: 'w-44', name: 'Boulder 4×4', tape: 'endurance', place: 'gym', summary: 'Four problems back to back, four rounds, with a timer for the rounds and rests.', evidence: 'coaching', refs: ['intervalboulder'], blocks: [warm(12, false), { title: '4×4', items: [M('fourbyfour')] }] },
+  { id: 'w-minute', name: 'Problems on the minute', tape: 'endurance', place: 'gym', summary: 'Twenty short problems, a new one every minute. A lot of climbing in little time.', evidence: 'coaching', refs: ['intervalboulder'], blocks: [warm(12, false), { title: 'On the minute', items: [M('onminute')] }] },
+  { id: 'w-links', name: 'Short hard links', tape: 'power', place: 'gym', summary: 'Hard sequences of 12–15 moves with full rests, for long cruxes.', evidence: 'coaching', blocks: [warm(15), { title: 'Links', items: [M('shortlinks')] }, { title: 'Easy climbing', items: [C('easytraverse', 10)] }] },
+  { id: 'w-ninety', name: '90 seconds on, 90 off', tape: 'endurance', place: 'gym', summary: 'Steady climbing just below the pump. The timer starts each round for you.', evidence: 'coaching', blocks: [warm(10, false), { title: 'Intervals', items: [M('ninety')] }, { title: 'Easy climbing', items: [C('easytraverse', 10)] }] },
+  { id: 'w-updown', name: 'Up, down, up', tape: 'endurance', place: 'gym', summary: 'Three routes in a row without a break on the ground, with a partner or an auto belay.', evidence: 'coaching', blocks: [warm(10, false), { title: 'Rounds', items: [M('updownup')] }] },
+  { id: 'w-pyramid', name: 'Boulder pyramid', tape: 'power', place: 'gym', summary: 'From easy to hard and back down. Volume with a peak in the middle.', evidence: 'coaching', blocks: [warm(8, false), { title: 'Pyramid', items: [M('pyramid')] }] },
+  { id: 'w-tech', name: 'Technique session', tape: 'easy', place: 'gym', summary: 'Four drills on easy climbs for feet, arms and balance. Light enough for the day after hard training.', evidence: 'coaching', refs: ['systemwall', 'variability'], blocks: [warm(5, false), { title: 'Feet', items: [M('quietfeet'), M('rooting')] }, { title: 'Arms and hips', items: [M('straightarms'), M('flagging')] }, { title: 'Use it', items: [M('threeways', { minutes: 12 })] }] },
+  { id: 'w-read', name: 'Read and flash', tape: 'easy', place: 'gym', summary: 'New climbs only. Plan each one from the ground, then climb it in one go.', evidence: 'limited', refs: ['preview'], blocks: [warm(10, false), { title: 'Read and climb', items: [M('routeread', { minutes: 35 })] }, { title: 'Look again', items: [M('filmself')] }] },
   { id: 'w-trav', name: 'Traverse intervals', tape: 'endurance', place: 'gym', summary: 'Laps on traverses at different angles for forearm endurance. No partner needed.', evidence: 'coaching', blocks: [warm(8, false), { title: 'Intervals', items: [C('traverseint', 35, 'Two or three rounds of 4 laps. Rest as long as you climbed, and 5 minutes between rounds.')] }, { title: 'Easy laps', items: [C('easytraverse', 10)] }] },
   { id: 'w-arc', name: 'Easy endurance traverse', tape: 'endurance', place: 'gym', summary: 'Continuous easy climbing for a base of endurance and relaxed movement.', evidence: 'coaching', blocks: [{ title: 'Warm-up', items: GENERAL }, { title: 'Continuous climbing', items: [C('easytraverse', 20), C('easytraverse', 15, 'Rest for 5–10 minutes first, then climb a second round.')] }] },
   { id: 'w-lead', name: 'Lead endurance', tape: 'endurance', place: 'gym', summary: 'Route volume with enough pump to practise climbing on when tired.', evidence: 'coaching', blocks: [warm(10, false), { title: 'Routes', items: [C('routes', 75, '6–8 routes, one to two grades below your best. The last two should pump you.')] }] },
@@ -65,15 +83,22 @@ export const WORKOUTS: Workout[] = [
 export const itemSides = (i: Item) => i.sides ?? exById(i.ex)?.sides ?? false;
 export function itemSeconds(i: Item): number {
   const two = itemSides(i);
-  if (i.mode === 'climb' || i.mode === 'grippy') return (i.minutes ?? 10) * 60;
+  if (i.mode === 'climb' || i.mode === 'grippy') return i.sets * (i.every ? i.every * i.reps![1] : (i.minutes ?? 10) * 60) + (i.sets - 1) * i.rest;
   const work = i.mode === 'reps' ? ((i.reps![0] + i.reps![1]) / 2) * 3 * (two ? 2 : 1) + 5 : i.mode === 'repeater' ? i.reps![1] * (i.work! + i.off!) + 5 : (i.work! + 5) * (two ? 2 : 1);
   return i.sets * work + (i.sets - 1) * i.rest + 20;
+}
+/** Any climbing method or drill as a workout of its own, with a short warm-up. */
+export function methodWorkout(id: string): Workout | undefined {
+  const e = exById(id); if (!e || !isWall(id)) return;
+  return WORKOUTS.find(w => w.id !== 'w-tech' && w.id !== 'w-read' && w.name === e.name) ?? { id: 'm-' + id, name: e.name, tape: e.cat === 'drill' ? 'easy' : e.hardFingers ? 'power' : 'endurance', place: 'gym', summary: e.why ?? e.steps[0], evidence: e.evidence, refs: e.refs, blocks: [warm(8, !!e.hardFingers), { title: e.cat === 'drill' ? 'Drill' : 'Climb', items: [defaultItem(id)] }] };
 }
 export const workoutMinutes = (w: Pick<Workout, 'blocks'>) => Math.round(w.blocks.flatMap(b => b.items).reduce((s, i) => s + itemSeconds(i), 0) / 60);
 export const hasHardFingers = (w: Pick<Workout, 'blocks'>) => w.blocks.some(b => b.items.some(i => exById(i.ex)?.hardFingers));
 export function itemTarget(i: Item): string {
   const s = i.sets, side = itemSides(i) ? ' per side' : '';
   if (i.test && i.mode !== 'repeater') return 'Test';
+  if (i.mode === 'climb' && i.every) return `${s > 1 ? `${s} × ` : ''}${i.reps![1]} problems, one every ${i.every % 60 ? `${i.every}s` : i.every === 60 ? 'minute' : `${i.every / 60} min`}`;
+  if (i.mode === 'climb' && s > 1) return `${s} rounds, ${Math.round(i.rest / 60)} min rest`;
   if (i.mode === 'climb' || i.mode === 'grippy') return `${i.minutes} min`;
   if (i.mode === 'reps') { const [a, b] = i.reps!; return `${s} × ${a === b ? a : `${a}–${b}`} reps${side}`; }
   if (i.mode === 'repeater') return i.test ? 'Test' : `${s} × ${i.reps![1]} hangs, ${i.work}s on, ${i.off}s off`;

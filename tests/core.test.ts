@@ -27,7 +27,7 @@ describe('content', () => {
   it('workouts only use known exercises and complete items', () => {
     for (const w of [...WORKOUTS, ...plans]) for (const i of w.blocks.flatMap(b => b.items)) {
       expect(ids, w.id).toContain(i.ex); expect(i.sets).toBeGreaterThan(0);
-      if (i.mode === 'reps') expect(i.reps).toBeTruthy(); if (i.mode === 'time') expect(i.work).toBeGreaterThan(0); if (i.mode === 'climb') expect(i.minutes).toBeGreaterThan(0);
+      if (i.mode === 'reps') expect(i.reps).toBeTruthy(); if (i.mode === 'time') expect(i.work).toBeGreaterThan(0); if (i.mode === 'climb') expect(i.every ? i.every * i.reps![1] : i.minutes).toBeGreaterThan(0);
     }
   });
   it('converts UIAA 8- to French 7a', () => expect(UIAA.find(u => u[0] === '8-')![1]).toBe('7a'));

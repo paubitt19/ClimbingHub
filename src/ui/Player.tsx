@@ -1,10 +1,11 @@
 import { useEffect, useRef, useState } from 'preact/hooks';
 import type { Item, SetLog } from '../types';
 import { exById, exName, useStore } from '../lib/store';
-import { addSet, ahead, checklist, editSet, restAfter, tickOff, elapsed, entryOf, itemAt, itemDone, loadActive, nextPosition, partial, patchItem, pause, pos, resume, saveActive, segsFor, setsDone, total, type Active, type SegKind, type Timer } from '../lib/player';
+import { addItem, addRound, addSet, ahead, checklist, editSet, restAfter, tickOff, elapsed, entryOf, itemAt, itemDone, loadActive, nextPosition, partial, patchItem, pause, pos, resume, saveActive, segsFor, setsDone, total, type Active, type SegKind, type Timer } from '../lib/player';
 import { clearCues, heardUntil, keepAwake, lockMode, lockState, say, scheduleCues, setRemote, unlock } from '../lib/audio';
 import { fmtLoad, suggest } from '../lib/loads';
-import { itemSides, itemTarget } from '../data/workouts';
+import { defaultItem, isWall, itemSeconds, itemSides, itemTarget } from '../data/workouts';
+import { CAT_LABEL, EXERCISES } from '../data/exercises';
 import { Figure } from './Figure';
 import { Effort, Icon, Page, Row, Seg, Sheet, Stepper, Text, back, go, toast } from './bits';
 import { ExerciseInfo } from './Library';
@@ -14,7 +15,7 @@ import { clock } from '../lib/date';
 import { grippyText, type GrippyRead } from '../lib/grippy';
 import { GrippyScan } from './GrippyImport';
 
-const LABEL: Record<SegKind, string> = { prep: 'Get ready', work: 'Hold', off: 'Shake out', switch: 'Change sides', rest: 'Rest', climb: 'Climb' };
+const LABEL: Record<SegKind, string> = { prep: 'Get ready', work: 'Hold', off: 'Shake out', switch: 'Change sides', rest: 'Rest', climb: 'Climb', each: 'Climb' };
 const RIR: [number, string][] = [[4, 'Easy'], [2, 'Good'], [1, 'Hard'], [0, 'Limit']];
 const GRIPPY = 'https://apps.apple.com/app/grippy-beastmaker-workouts/id1505768255';
 
@@ -22,7 +23,7 @@ export function Player() {
   const d = useStore(), st = d.settings;
   const [a, setA] = useState<Active | null>(loadActive);
   const [, tick] = useState(0);
-  const [sheet, setSheet] = useState<'' | 'list' | 'info' | 'swap' | 'climb' | 'quit' | 'grippy'>(''), [info, setInfo] = useState<string | null>(null);
+  const [sheet, setSheet] = useState<'' | 'list' | 'info' | 'swap' | 'climb' | 'quit' | 'grippy' | 'add'>(''), [info, setInfo] = useState<string | null>(null);
   const [ended, setEnded] = useState(false);
   const ref = useRef(a); ref.current = a;
   const up = (n: Active) => { ref.current = n; saveActive(n); setA(n); };
@@ -78,6 +79,7 @@ export function Player() {
     // With the locked-phone track, sets go on as long as their beeps were really played. Each timer starts exactly where the last one ended.
     const end = n.timer.t0 + total(n.timer) * 1000, heard = lockMode() && heardUntil() >= end - 1500, from = heard ? end : Date.now();
     if (n.phase === 'work' && it.mode !== 'climb') { up(logAuto(n, undefined, it.mode === 'repeater' ? it.reps![1] : undefined, from)); if (heard) step(); return; }
+    if (n.phase === 'work' && it.every) return up(rest(addRound(n, it.every * it.reps![1], it.reps![1])));
     if (n.phase === 'rest') {
       const nx = nextPosition(n); if (!nx) return up({ ...n, phase: 'finish', timer: undefined });
       const same = nx[0] === n.b && nx[1] === n.i, r = ready(n, ...nx);
@@ -97,11 +99,12 @@ export function Player() {
   const skip = () => { const n = { ...a }; let m: Active = n; for (let k = done; k < it.sets; k++) m = addSet(m, { skipped: true }); const q = nextPosition(m); clearCues(); up(q ? ready(m, ...q) : { ...m, phase: 'finish', timer: undefined }); };
   const stopSet = () => {
     const r = partial(a.timer!, now); clearCues();
-    if (it.mode === 'climb') { const min = Math.max(1, Math.round(elapsed(a.timer!, now) / 60)); return up(rest(addSet(a, { sec: Math.round(elapsed(a.timer!, now)) }, { minutes: min }))); }
+    if (it.mode === 'climb') { const prep = it.every ? st.prep : 0, sec = Math.max(0, Math.round(elapsed(a.timer!, now) - prep)); if (it.every && sec < 1) return up({ ...a, phase: 'ready', timer: undefined }); return up(rest(addRound(a, sec, it.every ? Math.min(it.reps![1], Math.ceil(sec / it.every)) : undefined))); }
     if (r.sec < 1) return up({ ...a, phase: 'ready', timer: undefined });
     up(logAuto(a, it.mode === 'repeater' ? it.work : r.sec, it.mode === 'repeater' ? r.hangs : undefined));
   };
   const addRest = (s: number) => { const t = { ...a.timer!, segs: [{ ...a.timer!.segs[0], dur: Math.max(1, a.timer!.segs[0].dur + s) }] }, m = { ...a, timer: t }; sched(m); up(m); };
+  const rounds = it.mode === 'climb' && it.sets > 1 && !it.every, per = it.every ? (it.every === 60 ? 'minute' : it.every % 60 ? `${it.every} seconds` : `${it.every / 60} minutes`) : '';
   const ticks = a.phase === 'ready' ? checklist(a) : [];
   const flood = a.phase === 'work' && p && !p.done ? p.seg.k : a.phase === 'rest' ? 'rest' : '';
 
@@ -118,26 +121,26 @@ export function Player() {
       {a.ask && a.last && <LastSet a={a} at={a.last} short step={st.step} onEdit={q => up(editSet(a, a.last![0], a.last![1], setsDone(a, ...a.last!) - 1, q))} />}
       <button class="play-fig" onClick={() => setSheet('info')} aria-label={`How to do: ${ex?.name}`}><Figure id={it.ex} animate /></button>
       <h1>{ex?.name ?? 'Exercise'}</h1>
-      <p class="target">{it.sets > 1 && !it.test ? `Set ${done + 1} of ${it.sets}. ` : it.test ? `Try ${done + 1}. ` : ''}{it.mode === 'reps' ? `${it.reps![0] === it.reps![1] ? it.reps![0] : it.reps!.join('–')} reps${itemSides(it) ? ' per side' : ''}` : it.mode === 'time' ? `${it.work} seconds${itemSides(it) ? ' per side' : ''}` : it.mode === 'repeater' ? (it.test ? 'As many hangs as you can' : `${it.reps![1]} hangs of ${it.work} seconds`) : `${it.minutes} minutes`}{it.rir !== undefined && st.rpeHints && !it.test ? `, stop with ${it.rir === 0 ? 'nothing' : it.rir >= 3 ? '3 or more' : it.rir} ${it.mode === 'reps' ? (it.rir === 1 ? 'rep' : 'reps') : ''} left` : ''}</p>
+      <p class="target">{it.sets > 1 && !it.test ? `${it.mode === 'climb' ? 'Round' : 'Set'} ${done + 1} of ${it.sets}. ` : it.test ? `Try ${done + 1}. ` : ''}{it.mode === 'reps' ? `${it.reps![0] === it.reps![1] ? it.reps![0] : it.reps!.join('–')} reps${itemSides(it) ? ' per side' : ''}` : it.mode === 'time' ? `${it.work} seconds${itemSides(it) ? ' per side' : ''}` : it.mode === 'repeater' ? (it.test ? 'As many hangs as you can' : `${it.reps![1]} hangs of ${it.work} seconds`) : it.every ? `${it.reps![1]} problems, a new one every ${per}` : rounds ? `About ${it.minutes} minutes` : `${it.minutes} minutes`}{it.rir !== undefined && st.rpeHints && !it.test ? `, stop with ${it.rir === 0 ? 'nothing' : it.rir >= 3 ? '3 or more' : it.rir} ${it.mode === 'reps' ? (it.rir === 1 ? 'rep' : 'reps') : ''} left` : ''}</p>
       {it.note && <p class="note">{it.note}</p>}
-      {it.mode === 'climb' && !it.note && <p class="note">{ex?.steps[0]}</p>}
+      {ex && isWall(it.ex) && !it.note && (ex.cat === 'drill' || rounds || it.every || it.mode === 'time' ? <ol class="how">{ex.steps.map(s => <li key={s}>{s}</li>)}</ol> : <p class="note">{ex.steps[0]}</p>)}
       {loaded && <div class="load"><Stepper label="Load" value={a.draft.w} step={st.step} min={ex?.load === 'added' ? -80 : 0} max={400} unit="kg" onChange={w => up({ ...a, draft: { ...a.draft, w } })} /><p>{ex?.load === 'added' && <b>{a.draft.w === undefined ? 'Added weight' : fmtLoad(a.draft.w, 'added')}. </b>}{a.why}</p></div>}
       {it.mode === 'reps' && <Stepper label="Reps" value={a.draft.reps} step={1} min={0} max={100} unit="reps" onChange={reps => up({ ...a, draft: { ...a.draft, reps } })} />}
       <div class="play-foot">
         {it.mode === 'grippy' ? <><a class="btn big" href={GRIPPY} target="_blank" rel="noopener">Open Grippy in the App Store <Icon n="out" size={20} /></a><button class="btn ghost" onClick={() => setSheet('grippy')}>Log my Grippy session</button></>
           : it.mode === 'reps' ? <button class="btn big" onClick={() => { unlock(); up(rest(addSet(a, { ...a.draft, w: loaded ? a.draft.w : undefined, bw: st.bodyweight ?? undefined }))); }}>Set done</button>
-          : <button class="btn big" onClick={() => { unlock(); up(begin(a)); }}>{it.mode === 'climb' ? 'Start climbing' : it.mode === 'repeater' ? 'Start hangs' : 'Start timer'}</button>}
+          : <button class="btn big" onClick={() => { unlock(); up(begin(a)); }}>{rounds || it.every ? 'Start round' : it.mode === 'climb' ? 'Start climbing' : it.mode === 'repeater' ? 'Start hangs' : 'Start timer'}</button>}
         <div class="foot-row"><button class="link" onClick={() => setSheet('info')}>How to</button><button class="link" onClick={() => setSheet('swap')}>Swap</button><button class="link" onClick={skip}>{it.test && done ? 'Test finished' : 'Skip'}</button></div>
       </div></section>}
 
     {a.phase === 'work' && p && <section class="timer">
-      <p class="t-label">{it.mode === 'climb' ? ex?.name : a.timer!.pausedAt ? 'Paused' : p.seg.k === 'work' && ex?.cat !== 'stretch' && ex?.cat !== 'core' && it.mode === 'repeater' ? 'Hang' : LABEL[p.seg.k]}</p>
-      <div class="t-big" role="timer" aria-live="off">{it.mode === 'climb' || p.left > 99 ? clock(p.left) : Math.ceil(p.left)}</div>
-      <p class="t-sub">{it.mode === 'climb' ? (p.done ? 'Time is up. Finish your last try.' : it.note ?? ex?.steps[1]) : it.mode === 'repeater' ? `Hang ${Math.min(p.seg.n ?? 1, it.reps![1])}${it.test ? '' : ` of ${it.reps![1]}`}` : `${ex?.name}${p.seg.side ? `, ${p.seg.side === 1 ? 'first' : 'second'} side` : p.seg.k === 'switch' ? ', second side next' : ''}`}</p>
+      <p class="t-label">{it.mode === 'climb' && !(it.every && (p.seg.k === 'prep' || a.timer!.pausedAt)) ? (it.every ? `Problem ${p.seg.n} of ${it.reps![1]}` : rounds ? `Round ${done + 1} of ${it.sets}` : ex?.name) : a.timer!.pausedAt ? 'Paused' : p.seg.k === 'work' && ex?.cat !== 'stretch' && ex?.cat !== 'core' && it.mode === 'repeater' ? 'Hang' : p.seg.k === 'work' && isWall(it.ex) ? 'Climb' : LABEL[p.seg.k]}</p>
+      <div class="t-big" role="timer" aria-live="off">{rounds ? clock(elapsed(a.timer!, now)) : (it.mode === 'climb' && !it.every) || p.left > 99 ? clock(p.left) : Math.ceil(p.left)}</div>
+      <p class="t-sub">{it.every ? (p.seg.k === 'prep' ? 'Go to your first problem.' : p.seg.n === it.reps![1] ? 'Last problem of this round.' : 'Climb, then rest until the signal.') : rounds ? ex?.name : it.mode === 'climb' ? (p.done ? 'Time is up. Finish your last try.' : it.note ?? ex?.steps[1]) : it.mode === 'repeater' ? `Hang ${Math.min(p.seg.n ?? 1, it.reps![1])}${it.test ? '' : ` of ${it.reps![1]}`}` : `${ex?.name}${p.seg.side ? `, ${p.seg.side === 1 ? 'first' : 'second'} side` : p.seg.k === 'switch' ? ', second side next' : ''}`}</p>
       {it.mode !== 'climb' && loaded && <p class="t-load">{fmtLoad(a.draft.w, ex!.load)}</p>}
       <div class="t-track"><i style={{ width: `${Math.min(100, (elapsed(a.timer!, now) / total(a.timer!)) * 100)}%` }} /></div>
-      <div class="play-foot">{it.mode === 'climb' && <button class="btn big" onClick={() => setSheet('climb')}>Log a climb</button>}
-        <div class="two"><button class="btn ghost" onClick={toggle}>{a.timer!.pausedAt ? 'Resume' : 'Pause'}</button><button class={`btn ${it.mode === 'climb' ? 'ghost' : ''}`} onClick={stopSet}>{it.mode === 'climb' ? 'Finish block' : 'End set'}</button></div></div>
+      <div class="play-foot">{rounds ? <button class="btn big" onClick={stopSet}>Round done</button> : it.mode === 'climb' && <button class="btn big" onClick={() => setSheet('climb')}>Log a climb</button>}
+        <div class="two"><button class="btn ghost" onClick={toggle}>{a.timer!.pausedAt ? 'Resume' : 'Pause'}</button>{rounds ? <button class="btn ghost" onClick={() => setSheet('climb')}>Log a climb</button> : <button class={`btn ${it.mode === 'climb' ? 'ghost' : ''}`} onClick={stopSet}>{it.every ? 'End round' : it.mode === 'climb' ? 'Finish block' : 'End set'}</button>}</div></div>
     </section>}
 
     {a.phase === 'rest' && p && <section class="timer">
@@ -145,7 +148,7 @@ export function Player() {
       <div class="t-big" role="timer">{clock(p.left)}</div>
       <div class="two slim"><button class="btn ghost" onClick={() => addRest(-15)}>−15 s</button><button class="btn ghost" onClick={toggle}>{a.timer!.pausedAt ? 'Resume' : 'Pause'}</button><button class="btn ghost" onClick={() => addRest(30)}>+30 s</button></div>
       {entryOf(a) && <LastSet a={a} at={[a.b, a.i]} step={st.step} onEdit={q => up(editSet(a, a.b, a.i, done - 1, q))} />}
-      <div class="play-foot"><p class="next">Next: <b>{nextIt && exName(nextIt.ex)}</b>{nextIt === it ? `, set ${done + 1}${it.test ? '' : ` of ${it.sets}`}` : nextIt ? `, ${itemTarget(nextIt)}` : ''}</p><button class="btn big" onClick={() => { unlock(); clearCues(); up(ready(a, ...nx!)); }}>Skip rest</button></div>
+      <div class="play-foot"><p class="next">Next: <b>{nextIt && exName(nextIt.ex)}</b>{nextIt === it ? `, ${it.mode === 'climb' ? 'round' : 'set'} ${done + 1}${it.test ? '' : ` of ${it.sets}`}` : nextIt ? `, ${itemTarget(nextIt)}` : ''}</p><button class="btn big" onClick={() => { unlock(); clearCues(); up(ready(a, ...nx!)); }}>Skip rest</button></div>
     </section>}
 
     {info && <Sheet title={exName(info)} onClose={() => setInfo(null)}><ExerciseInfo id={info} /></Sheet>}
@@ -153,15 +156,18 @@ export function Player() {
     {sheet === 'climb' && <ClimbForm kind={it.ex === 'kilterlimit' ? 'kilter' : it.ex === 'routes' || it.ex === 'project' ? 'lead' : 'boulder'} onClose={() => setSheet('')} />}
     {sheet === 'grippy' && <GrippyLog minutes={it.minutes ?? 20} onClose={() => setSheet('')} onSave={(min, rir, note) => { setSheet(''); up(rest(addSet(a, { sec: min * 60, rir }, { minutes: min, note }))); }} />}
     {sheet === 'list' && <Sheet title="This workout" onClose={() => setSheet('')}>{a.workout.blocks.map((b, x) => <div key={x}><h3>{b.title}</h3>{b.items.map((m, y) => <Row key={y} onClick={() => jump(x, y)} title={exName(m.ex)} sub={itemTarget(m)} right={itemDone(a, x, y) ? <Icon n="check" /> : x === a.b && y === a.i ? <span class="dim">Now</span> : null} />)}</div>)}
-      <button class="btn ghost" onClick={() => { const q = patchItem(a, { sets: it.sets + 1 }); up(a.phase === 'ready' ? ready(q, a.b, a.i) : q); setSheet(''); toast('Added one set'); }}>Add a set to {ex?.name}</button><button class="btn" onClick={() => { clearCues(); setSheet(''); up({ ...a, timer: undefined, phase: 'ready' }); setEnded(true); }}>Finish workout</button></Sheet>}
+      <button class="btn ghost" onClick={() => setSheet('add')}>Add a drill or climbing method</button>
+      <button class="btn ghost" onClick={() => { const q = patchItem(a, { sets: it.sets + 1 }); up(a.phase === 'ready' ? ready(q, a.b, a.i) : q); setSheet(''); toast(it.mode === 'climb' ? 'Added one round' : 'Added one set'); }}>{it.mode === 'climb' ? 'Add a round of' : 'Add a set to'} {ex?.name}</button><button class="btn" onClick={() => { clearCues(); setSheet(''); up({ ...a, timer: undefined, phase: 'ready' }); setEnded(true); }}>Finish workout</button></Sheet>}
+    {sheet === 'add' && <Sheet title="Add to this workout" onClose={() => setSheet('')}><p class="dim">It comes at the end of “{a.workout.blocks[a.b].title}”.</p>{(['drill', 'climb'] as const).map(c => <div key={c}><h3>{CAT_LABEL[c]}</h3>{EXERCISES.filter(e => e.cat === c && e.id !== 'freeclimb').map(e => <Row key={e.id} left={<span class="thumb"><Figure id={e.id} /></span>} title={e.name} sub={itemTarget(defaultItem(e.id))} onClick={() => { up(addItem(a, defaultItem(e.id))); setSheet(''); toast(`Added ${e.name.toLowerCase()}`); }} />)}</div>)}</Sheet>}
     {sheet === 'swap' && <Swap it={it} place={a.workout.place} onClose={() => setSheet('')} onPick={id => { const e = exById(id)!; const same = e.mode === (it.mode === 'repeater' || it.mode === 'time' ? 'time' : it.mode === 'reps' ? 'reps' : 'climb');
-      const q: Partial<Item> = id === 'grippy' ? { ex: id, mode: 'grippy', sets: 1, minutes: 18, note: 'Choose a workout with a similar goal to the hangs it replaces.', test: undefined } : same && it.mode !== 'grippy' ? { ex: id, mode: it.mode === 'repeater' && id !== 'repeater' ? 'time' : it.mode, sides: undefined, pct: e.max && e.max === ex?.max ? it.pct : undefined, note: undefined, test: undefined, work: it.mode === 'repeater' && id !== 'repeater' ? 10 : it.work }
+      const q: Partial<Item> = id === 'grippy' ? { ex: id, mode: 'grippy', sets: 1, minutes: 18, note: 'Choose a workout with a similar goal to the hangs it replaces.', test: undefined } : isWall(id) ? { ...CLEAR, ...defaultItem(id), ...(e.item?.sets || e.item?.every ? {} : { minutes: Math.max(5, Math.round(itemSeconds({ ...it, sides: false }) / 60)) }) } : isWall(it.ex) ? { ...CLEAR, ...defaultItem(id) } : same && it.mode !== 'grippy' ? { ex: id, mode: it.mode === 'repeater' && id !== 'repeater' ? 'time' : it.mode, sides: undefined, pct: e.max && e.max === ex?.max ? it.pct : undefined, note: undefined, test: undefined, work: it.mode === 'repeater' && id !== 'repeater' ? 10 : it.work }
         : e.mode === 'reps' ? { ex: id, mode: 'reps', sets: 3, reps: [8, 12], rest: 75, pct: undefined, note: undefined, test: undefined, sides: undefined } : e.mode === 'climb' ? { ex: id, mode: 'climb', sets: 1, minutes: it.minutes ?? 20, rest: 0, note: undefined, test: undefined } : { ex: id, mode: 'time', sets: 4, work: 10, rest: 90, pct: undefined, note: undefined, test: undefined, sides: undefined };
       const n = patchItem(a, q), k = `${a.b}-${a.i}`, en = { ...n.entries }; delete en[k]; up(ready({ ...n, entries: en }, a.b, a.i)); setSheet(''); }} />}
     {sheet === 'quit' && <Sheet title="Leave this workout?" onClose={() => setSheet('')}><p>Your progress is saved on this phone. You can continue from the Today screen.</p><button class="btn" onClick={() => { if (a.timer && !a.timer.pausedAt) up({ ...a, timer: pause(a.timer, Date.now()) }); back('/'); }}>Continue later</button><button class="btn ghost" onClick={() => { setSheet(''); clearCues(); up({ ...a, timer: undefined, phase: 'ready' }); setEnded(true); }}>Finish and save now</button><button class="btn danger" onClick={() => { discard(); go('/'); toast('Workout deleted'); }}>Delete this workout</button></Sheet>}
     {lockState === 'off' && !lockMode() && a.phase !== 'ready' && <p class="lock-note">Keep the screen on while the timer runs.</p>}
   </main>;
 }
+const CLEAR: Partial<Item> = { every: undefined, reps: undefined, work: undefined, off: undefined, minutes: undefined, pct: undefined, rir: undefined, note: undefined, test: undefined, sides: undefined };
 function LastSet({ a, at, short, step, onEdit }: { a: Active; at: [number, number]; short?: boolean; step: number; onEdit: (p: Partial<SetLog>) => void }) {
   const it = a.workout.blocks[at[0]]?.items[at[1]], s = entryOf(a, ...at)?.sets.at(-1), ex = it && exById(it.ex); const [open, setOpen] = useState(false);
   if (!it || !s || s.skipped || it.mode === 'climb' || it.mode === 'grippy') return null;

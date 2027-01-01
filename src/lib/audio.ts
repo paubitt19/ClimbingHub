@@ -36,7 +36,7 @@ export function cuesOf(segs: Seg[]): Cue[] {
     const end = at + s.dur, next = segs[i + 1];
     if (s.k !== 'climb') for (let c = 1; c <= 3; c++) if (s.dur > c + (s.k === 'off' ? 0 : 1)) push(end - c, 660, 0.09, 0.3);
     if (s.k === 'work' && s.dur >= 40) push(at + s.dur / 2, 520, 0.12, 0.25);
-    if (next) push(end, next.k === 'work' ? 1050 : 440, next.k === 'work' ? 0.35 : 0.3, 0.55);
+    if (next) push(end, next.k === 'work' || next.k === 'each' ? 1050 : 440, next.k === 'work' || next.k === 'each' ? 0.35 : 0.3, 0.55);
     else { push(end, s.k === 'rest' ? 1050 : 520, 0.3); if (s.k !== 'rest') push(end + 0.34, 780, 0.35); }
     at = end;
   });
